@@ -1,0 +1,875 @@
+{
+  "nodes": [
+    {
+      "id": "chase_affiliate_agreement",
+      "label": "Contract",
+      "name": "Chase Affiliate Agreement",
+      "doc_name": "CreditcardscomInc_20070810_S-1_EX-10.33_362297_EX-10.33_Affiliate Agreement.pdf",
+      "page_number": 1,
+      "chunk_id": 0
+    },
+    {
+      "id": "chase_bank",
+      "label": "Party",
+      "name": "Chase Bank USA, N.A.",
+      "doc_name": "CreditcardscomInc_20070810_S-1_EX-10.33_362297_EX-10.33_Affiliate Agreement.pdf",
+      "page_number": 1,
+      "chunk_id": 0
+    },
+    {
+      "id": "affiliate",
+      "label": "Party",
+      "name": "Affiliate",
+      "doc_name": "CreditcardscomInc_20070810_S-1_EX-10.33_362297_EX-10.33_Affiliate Agreement.pdf",
+      "page_number": 1,
+      "chunk_id": 0
+    },
+    {
+      "id": "indemnification_clause",
+      "label": "Clause",
+      "name": "Indemnification",
+      "doc_name": "CreditcardscomInc_20070810_S-1_EX-10.33_362297_EX-10.33_Affiliate Agreement.pdf",
+      "page_number": 7,
+      "chunk_id": 21
+    },
+    {
+      "id": "approved_account_clause",
+      "label": "Clause",
+      "name": "Approved Account Definition",
+      "doc_name": "CreditcardscomInc_20070810_S-1_EX-10.33_362297_EX-10.33_Affiliate Agreement.pdf",
+      "page_number": 4,
+      "chunk_id": 10
+    },
+    {
+      "id": "term_and_termination_clause",
+      "label": "Clause",
+      "name": "Term of this Agreement and Termination",
+      "doc_name": "CreditcardscomInc_20070810_S-1_EX-10.33_362297_EX-10.33_Affiliate Agreement.pdf",
+      "page_number": 4,
+      "chunk_id": 10
+    },
+    {
+      "id": "referral_fee_clause",
+      "label": "Clause",
+      "name": "Referral Fee",
+      "doc_name": "CreditcardscomInc_20070810_S-1_EX-10.33_362297_EX-10.33_Affiliate Agreement.pdf",
+      "page_number": 4,
+      "chunk_id": 9
+    },
+    {
+      "id": "links_clause",
+      "label": "Clause",
+      "name": "Links",
+      "doc_name": "CreditcardscomInc_20070810_S-1_EX-10.33_362297_EX-10.33_Affiliate Agreement.pdf",
+      "page_number": 4,
+      "chunk_id": 11
+    },
+    {
+      "id": "unsuitable_site_criteria",
+      "label": "LegalConcept",
+      "name": "Unsuitable Site Criteria",
+      "doc_name": "CreditcardscomInc_20070810_S-1_EX-10.33_362297_EX-10.33_Affiliate Agreement.pdf",
+      "page_number": 2,
+      "chunk_id": 4
+    },
+    {
+      "id": "cybergy_affiliate_agreement",
+      "label": "Contract",
+      "name": "Affiliate Agreement",
+      "doc_name": "CybergyHoldingsInc_20140520_10-Q_EX-10.27_8605784_EX-10.27_Affiliate Agreement.pdf",
+      "page_number": 2,
+      "chunk_id": 2
+    },
+    {
+      "id": "company",
+      "label": "Party",
+      "name": "Company",
+      "doc_name": "CybergyHoldingsInc_20140520_10-Q_EX-10.27_8605784_EX-10.27_Affiliate Agreement.pdf",
+      "page_number": 2,
+      "chunk_id": 2
+    },
+    {
+      "id": "ma",
+      "label": "Party",
+      "name": "MA",
+      "doc_name": "CybergyHoldingsInc_20140520_10-Q_EX-10.27_8605784_EX-10.27_Affiliate Agreement.pdf",
+      "page_number": 2,
+      "chunk_id": 2
+    },
+    {
+      "id": "clause_18",
+      "label": "Clause",
+      "name": "Termination Clause",
+      "doc_name": "CybergyHoldingsInc_20140520_10-Q_EX-10.27_8605784_EX-10.27_Affiliate Agreement.pdf",
+      "page_number": 10,
+      "chunk_id": 32
+    },
+    {
+      "id": "written_notice_requirement",
+      "label": "Requirement",
+      "name": "Thirty Days Written Notice",
+      "doc_name": "CybergyHoldingsInc_20140520_10-Q_EX-10.27_8605784_EX-10.27_Affiliate Agreement.pdf",
+      "page_number": 10,
+      "chunk_id": 32
+    },
+    {
+      "id": "indemnification_obligation",
+      "label": "LegalConcept",
+      "name": "Indemnification and Hold Harmless",
+      "doc_name": "CybergyHoldingsInc_20140520_10-Q_EX-10.27_8605784_EX-10.27_Affiliate Agreement.pdf",
+      "page_number": 10,
+      "chunk_id": 32
+    },
+    {
+      "id": "material_breach",
+      "label": "LegalConcept",
+      "name": "Material Breach",
+      "doc_name": "CybergyHoldingsInc_20140520_10-Q_EX-10.27_8605784_EX-10.27_Affiliate Agreement.pdf",
+      "page_number": 10,
+      "chunk_id": 34
+    },
+    {
+      "id": "bankruptcy_insolvency",
+      "label": "LegalConcept",
+      "name": "Bankruptcy and Insolvency Proceedings",
+      "doc_name": "CybergyHoldingsInc_20140520_10-Q_EX-10.27_8605784_EX-10.27_Affiliate Agreement.pdf",
+      "page_number": 10,
+      "chunk_id": 34
+    },
+    {
+      "id": "injunction_relief",
+      "label": "LegalConcept",
+      "name": "Right to Injunction",
+      "doc_name": "CybergyHoldingsInc_20140520_10-Q_EX-10.27_8605784_EX-10.27_Affiliate Agreement.pdf",
+      "page_number": 11,
+      "chunk_id": 37
+    },
+    {
+      "id": "automatic_renewal",
+      "label": "LegalConcept",
+      "name": "Automatic Renewal",
+      "doc_name": "CybergyHoldingsInc_20140520_10-Q_EX-10.27_8605784_EX-10.27_Affiliate Agreement.pdf",
+      "page_number": 2,
+      "chunk_id": 2
+    },
+    {
+      "id": "digital_cinema_affiliate_agreement",
+      "label": "Contract",
+      "name": "Affiliate Agreement",
+      "doc_name": "DigitalCinemaDestinationsCorp_20111220_S-1_EX-10.10_7346719_EX-10.10_Affiliate Agreement.pdf",
+      "page_number": 20,
+      "chunk_id": 91
+    },
+    {
+      "id": "party_ncm",
+      "label": "Party",
+      "name": "NCM",
+      "doc_name": "DigitalCinemaDestinationsCorp_20111220_S-1_EX-10.10_7346719_EX-10.10_Affiliate Agreement.pdf",
+      "page_number": 20,
+      "chunk_id": 91
+    },
+    {
+      "id": "party_network_affiliate",
+      "label": "Party",
+      "name": "Network Affiliate",
+      "doc_name": "DigitalCinemaDestinationsCorp_20111220_S-1_EX-10.10_7346719_EX-10.10_Affiliate Agreement.pdf",
+      "page_number": 20,
+      "chunk_id": 91
+    },
+    {
+      "id": "clause_section_8_1",
+      "label": "Clause",
+      "name": "Section 8.1 Term",
+      "doc_name": "DigitalCinemaDestinationsCorp_20111220_S-1_EX-10.10_7346719_EX-10.10_Affiliate Agreement.pdf",
+      "page_number": 20,
+      "chunk_id": 91
+    },
+    {
+      "id": "clause_section_8_2",
+      "label": "Clause",
+      "name": "Section 8.2 Termination by Either Party",
+      "doc_name": "DigitalCinemaDestinationsCorp_20111220_S-1_EX-10.10_7346719_EX-10.10_Affiliate Agreement.pdf",
+      "page_number": 20,
+      "chunk_id": 92
+    },
+    {
+      "id": "clause_section_8_3",
+      "label": "Clause",
+      "name": "Section 8.3 Termination by NCM",
+      "doc_name": "DigitalCinemaDestinationsCorp_20111220_S-1_EX-10.10_7346719_EX-10.10_Affiliate Agreement.pdf",
+      "page_number": 21,
+      "chunk_id": 94
+    },
+    {
+      "id": "legal_concept_initial_term",
+      "label": "LegalConcept",
+      "name": "Initial Term",
+      "doc_name": "DigitalCinemaDestinationsCorp_20111220_S-1_EX-10.10_7346719_EX-10.10_Affiliate Agreement.pdf",
+      "page_number": 20,
+      "chunk_id": 91
+    },
+    {
+      "id": "legal_concept_renewal_term",
+      "label": "LegalConcept",
+      "name": "Renewal Term",
+      "doc_name": "DigitalCinemaDestinationsCorp_20111220_S-1_EX-10.10_7346719_EX-10.10_Affiliate Agreement.pdf",
+      "page_number": 20,
+      "chunk_id": 91
+    },
+    {
+      "id": "requirement_notice",
+      "label": "Requirement",
+      "name": "Notice for Extension",
+      "doc_name": "DigitalCinemaDestinationsCorp_20111220_S-1_EX-10.10_7346719_EX-10.10_Affiliate Agreement.pdf",
+      "page_number": 20,
+      "chunk_id": 92
+    },
+    {
+      "id": "legal_concept_confidential_information",
+      "label": "LegalConcept",
+      "name": "Confidential Information",
+      "doc_name": "DigitalCinemaDestinationsCorp_20111220_S-1_EX-10.10_7346719_EX-10.10_Affiliate Agreement.pdf",
+      "page_number": 2,
+      "chunk_id": 4
+    },
+    {
+      "id": "affiliate_agreement",
+      "label": "Contract",
+      "name": "Affiliate Agreement",
+      "doc_name": "LinkPlusCorp_20050802_8-K_EX-10_3240252_EX-10_Affiliate Agreement.pdf",
+      "page_number": 7,
+      "chunk_id": 23
+    },
+    {
+      "id": "axiometric",
+      "label": "Party",
+      "name": "Axiometric, LLC",
+      "doc_name": "LinkPlusCorp_20050802_8-K_EX-10_3240252_EX-10_Affiliate Agreement.pdf",
+      "page_number": 7,
+      "chunk_id": 23
+    },
+    {
+      "id": "lkpl",
+      "label": "Party",
+      "name": "Link Plus Corporation",
+      "doc_name": "LinkPlusCorp_20050802_8-K_EX-10_3240252_EX-10_Affiliate Agreement.pdf",
+      "page_number": 7,
+      "chunk_id": 23
+    },
+    {
+      "id": "clause_2_4",
+      "label": "Clause",
+      "name": "Section 2.4 Equipment and Property",
+      "doc_name": "LinkPlusCorp_20050802_8-K_EX-10_3240252_EX-10_Affiliate Agreement.pdf",
+      "page_number": 2,
+      "chunk_id": 4
+    },
+    {
+      "id": "clause_2_6",
+      "label": "Clause",
+      "name": "Section 2.6 License Termination by Axiometric",
+      "doc_name": "LinkPlusCorp_20050802_8-K_EX-10_3240252_EX-10_Affiliate Agreement.pdf",
+      "page_number": 2,
+      "chunk_id": 4
+    },
+    {
+      "id": "clause_2_3",
+      "label": "Clause",
+      "name": "Section 2.3 Space Requirements and Termination",
+      "doc_name": "LinkPlusCorp_20050802_8-K_EX-10_3240252_EX-10_Affiliate Agreement.pdf",
+      "page_number": 1,
+      "chunk_id": 3
+    },
+    {
+      "id": "clause_3_5",
+      "label": "Clause",
+      "name": "Section 3.5 Payments",
+      "doc_name": "LinkPlusCorp_20050802_8-K_EX-10_3240252_EX-10_Affiliate Agreement.pdf",
+      "page_number": 4,
+      "chunk_id": 16
+    },
+    {
+      "id": "clause_3_4",
+      "label": "Clause",
+      "name": "Section 3.4 Manufacturing",
+      "doc_name": "LinkPlusCorp_20050802_8-K_EX-10_3240252_EX-10_Affiliate Agreement.pdf",
+      "page_number": 4,
+      "chunk_id": 15
+    },
+    {
+      "id": "clause_4_1",
+      "label": "Clause",
+      "name": "Section 4.1 Relationship of the Parties",
+      "doc_name": "LinkPlusCorp_20050802_8-K_EX-10_3240252_EX-10_Affiliate Agreement.pdf",
+      "page_number": 5,
+      "chunk_id": 19
+    },
+    {
+      "id": "clause_5",
+      "label": "Clause",
+      "name": "Section 5 Term",
+      "doc_name": "LinkPlusCorp_20050802_8-K_EX-10_3240252_EX-10_Affiliate Agreement.pdf",
+      "page_number": 5,
+      "chunk_id": 19
+    },
+    {
+      "id": "party_affiliate",
+      "label": "Party",
+      "name": "Affiliate",
+      "doc_name": "SouthernStarEnergyInc_20051202_SB-2A_EX-9_801890_EX-9_Affiliate Agreement.pdf",
+      "page_number": 7,
+      "chunk_id": 26
+    },
+    {
+      "id": "party_element_5",
+      "label": "Party",
+      "name": "element 5",
+      "doc_name": "SouthernStarEnergyInc_20051202_SB-2A_EX-9_801890_EX-9_Affiliate Agreement.pdf",
+      "page_number": 7,
+      "chunk_id": 26
+    },
+    {
+      "id": "party_software_publisher",
+      "label": "Party",
+      "name": "Software Publisher",
+      "doc_name": "SouthernStarEnergyInc_20051202_SB-2A_EX-9_801890_EX-9_Affiliate Agreement.pdf",
+      "page_number": 7,
+      "chunk_id": 26
+    },
+    {
+      "id": "clause_indemnification",
+      "label": "Clause",
+      "name": "Indemnification and Defense Costs",
+      "doc_name": "SouthernStarEnergyInc_20051202_SB-2A_EX-9_801890_EX-9_Affiliate Agreement.pdf",
+      "page_number": 7,
+      "chunk_id": 26
+    },
+    {
+      "id": "clause_limitation_of_liability",
+      "label": "Clause",
+      "name": "Limitation of Liability",
+      "doc_name": "SouthernStarEnergyInc_20051202_SB-2A_EX-9_801890_EX-9_Affiliate Agreement.pdf",
+      "page_number": 7,
+      "chunk_id": 26
+    },
+    {
+      "id": "clause_force_majeure",
+      "label": "Clause",
+      "name": "Force Majeure",
+      "doc_name": "SouthernStarEnergyInc_20051202_SB-2A_EX-9_801890_EX-9_Affiliate Agreement.pdf",
+      "page_number": 8,
+      "chunk_id": 30
+    },
+    {
+      "id": "clause_agreement_period",
+      "label": "Clause",
+      "name": "Agreement Period / Cancellation",
+      "doc_name": "SouthernStarEnergyInc_20051202_SB-2A_EX-9_801890_EX-9_Affiliate Agreement.pdf",
+      "page_number": 7,
+      "chunk_id": 28
+    },
+    {
+      "id": "concept_advertising_cost_compensation",
+      "label": "LegalConcept",
+      "name": "Advertising Cost Compensation",
+      "doc_name": "SouthernStarEnergyInc_20051202_SB-2A_EX-9_801890_EX-9_Affiliate Agreement.pdf",
+      "page_number": 8,
+      "chunk_id": 30
+    },
+    {
+      "id": "concept_force_majeure",
+      "label": "LegalConcept",
+      "name": "Force Majeure",
+      "doc_name": "SouthernStarEnergyInc_20051202_SB-2A_EX-9_801890_EX-9_Affiliate Agreement.pdf",
+      "page_number": 8,
+      "chunk_id": 30
+    },
+    {
+      "id": "clause_written_form",
+      "label": "Clause",
+      "name": "Provision for written form",
+      "doc_name": "SouthernStarEnergyInc_20051202_SB-2A_EX-9_801890_EX-9_Affiliate Agreement.pdf",
+      "page_number": 8,
+      "chunk_id": 30
+    }
+  ],
+  "edges": [
+    {
+      "source": "chase_affiliate_agreement",
+      "target": "indemnification_clause",
+      "relation": "HAS_CLAUSE",
+      "evidence": "Affiliate hereby agrees to indemnify, defend, and hold harmless Chase",
+      "doc_name": "CreditcardscomInc_20070810_S-1_EX-10.33_362297_EX-10.33_Affiliate Agreement.pdf",
+      "page_number": 7,
+      "chunk_id": 21
+    },
+    {
+      "source": "chase_affiliate_agreement",
+      "target": "approved_account_clause",
+      "relation": "HAS_CLAUSE",
+      "evidence": "Approved Account For purposes of determining Affiliate\u2019s Commission",
+      "doc_name": "CreditcardscomInc_20070810_S-1_EX-10.33_362297_EX-10.33_Affiliate Agreement.pdf",
+      "page_number": 4,
+      "chunk_id": 10
+    },
+    {
+      "source": "chase_affiliate_agreement",
+      "target": "term_and_termination_clause",
+      "relation": "HAS_CLAUSE",
+      "evidence": "Term of this Agreement The term of this Agreement will commence",
+      "doc_name": "CreditcardscomInc_20070810_S-1_EX-10.33_362297_EX-10.33_Affiliate Agreement.pdf",
+      "page_number": 4,
+      "chunk_id": 10
+    },
+    {
+      "source": "chase_affiliate_agreement",
+      "target": "referral_fee_clause",
+      "relation": "HAS_CLAUSE",
+      "evidence": "Referral Fee For each Approved Account",
+      "doc_name": "CreditcardscomInc_20070810_S-1_EX-10.33_362297_EX-10.33_Affiliate Agreement.pdf",
+      "page_number": 4,
+      "chunk_id": 9
+    },
+    {
+      "source": "chase_affiliate_agreement",
+      "target": "links_clause",
+      "relation": "HAS_CLAUSE",
+      "evidence": "Links Affiliate agrees to place Chase\u2019s links",
+      "doc_name": "CreditcardscomInc_20070810_S-1_EX-10.33_362297_EX-10.33_Affiliate Agreement.pdf",
+      "page_number": 4,
+      "chunk_id": 11
+    },
+    {
+      "source": "affiliate",
+      "target": "indemnification_clause",
+      "relation": "OBLIGATES",
+      "evidence": "Affiliate hereby agrees to indemnify, defend, and hold harmless Chase",
+      "doc_name": "CreditcardscomInc_20070810_S-1_EX-10.33_362297_EX-10.33_Affiliate Agreement.pdf",
+      "page_number": 7,
+      "chunk_id": 21
+    },
+    {
+      "source": "chase_bank",
+      "target": "referral_fee_clause",
+      "relation": "OBLIGATES",
+      "evidence": "Chase will pay Affiliate a fee for each approved credit card account",
+      "doc_name": "CreditcardscomInc_20070810_S-1_EX-10.33_362297_EX-10.33_Affiliate Agreement.pdf",
+      "page_number": 1,
+      "chunk_id": 0
+    },
+    {
+      "source": "term_and_termination_clause",
+      "target": "unsuitable_site_criteria",
+      "relation": "REFERENCES",
+      "evidence": "Chase may also terminate this Agreement if your site is deemed unsuitable based on the criteria below",
+      "doc_name": "CreditcardscomInc_20070810_S-1_EX-10.33_362297_EX-10.33_Affiliate Agreement.pdf",
+      "page_number": 2,
+      "chunk_id": 4
+    },
+    {
+      "source": "chase_bank",
+      "target": "chase_affiliate_agreement",
+      "relation": "APPLIES_TO",
+      "evidence": "CHASE AFFILIATE AGREEMENT... between Chase Bank USA, N.A. (?Chase?) and you as an \u201cAffiliate\u201d",
+      "doc_name": "CreditcardscomInc_20070810_S-1_EX-10.33_362297_EX-10.33_Affiliate Agreement.pdf",
+      "page_number": 1,
+      "chunk_id": 0
+    },
+    {
+      "source": "affiliate",
+      "target": "chase_affiliate_agreement",
+      "relation": "APPLIES_TO",
+      "evidence": "between Chase Bank USA, N.A. (?Chase?) and you as an \u201cAffiliate\u201d",
+      "doc_name": "CreditcardscomInc_20070810_S-1_EX-10.33_362297_EX-10.33_Affiliate Agreement.pdf",
+      "page_number": 1,
+      "chunk_id": 0
+    },
+    {
+      "source": "cybergy_affiliate_agreement",
+      "target": "company",
+      "relation": "APPLIES_TO",
+      "evidence": "Company and MA agree as follows",
+      "doc_name": "CybergyHoldingsInc_20140520_10-Q_EX-10.27_8605784_EX-10.27_Affiliate Agreement.pdf",
+      "page_number": 2,
+      "chunk_id": 2
+    },
+    {
+      "source": "cybergy_affiliate_agreement",
+      "target": "ma",
+      "relation": "APPLIES_TO",
+      "evidence": "Company and MA agree as follows",
+      "doc_name": "CybergyHoldingsInc_20140520_10-Q_EX-10.27_8605784_EX-10.27_Affiliate Agreement.pdf",
+      "page_number": 2,
+      "chunk_id": 2
+    },
+    {
+      "source": "cybergy_affiliate_agreement",
+      "target": "clause_18",
+      "relation": "HAS_CLAUSE",
+      "evidence": "Termination. This Agreement may be terminated by either party",
+      "doc_name": "CybergyHoldingsInc_20140520_10-Q_EX-10.27_8605784_EX-10.27_Affiliate Agreement.pdf",
+      "page_number": 10,
+      "chunk_id": 32
+    },
+    {
+      "source": "clause_18",
+      "target": "written_notice_requirement",
+      "relation": "REQUIRES_NOTICE",
+      "evidence": "upon thirty (30) days written notice to the other party",
+      "doc_name": "CybergyHoldingsInc_20140520_10-Q_EX-10.27_8605784_EX-10.27_Affiliate Agreement.pdf",
+      "page_number": 10,
+      "chunk_id": 32
+    },
+    {
+      "source": "ma",
+      "target": "indemnification_obligation",
+      "relation": "OBLIGATES",
+      "evidence": "MA hereby agrees to indemnify and hold Company harmless",
+      "doc_name": "CybergyHoldingsInc_20140520_10-Q_EX-10.27_8605784_EX-10.27_Affiliate Agreement.pdf",
+      "page_number": 10,
+      "chunk_id": 32
+    },
+    {
+      "source": "clause_18",
+      "target": "material_breach",
+      "relation": "TERMINATED_FOR",
+      "evidence": "Material breach of any covenant, term, condition or other provisions",
+      "doc_name": "CybergyHoldingsInc_20140520_10-Q_EX-10.27_8605784_EX-10.27_Affiliate Agreement.pdf",
+      "page_number": 10,
+      "chunk_id": 34
+    },
+    {
+      "source": "clause_18",
+      "target": "bankruptcy_insolvency",
+      "relation": "TERMINATED_FOR",
+      "evidence": "Bankruptcy, reorganization, arrangement or insolvency proceedings",
+      "doc_name": "CybergyHoldingsInc_20140520_10-Q_EX-10.27_8605784_EX-10.27_Affiliate Agreement.pdf",
+      "page_number": 10,
+      "chunk_id": 34
+    },
+    {
+      "source": "company",
+      "target": "injunction_relief",
+      "relation": "EXEMPTS",
+      "evidence": "Company will be entitled to an injunction against any such breach",
+      "doc_name": "CybergyHoldingsInc_20140520_10-Q_EX-10.27_8605784_EX-10.27_Affiliate Agreement.pdf",
+      "page_number": 11,
+      "chunk_id": 37
+    },
+    {
+      "source": "cybergy_affiliate_agreement",
+      "target": "automatic_renewal",
+      "relation": "RENEWAL_TERM",
+      "evidence": "automatically renewed for successive one (1) year periods",
+      "doc_name": "CybergyHoldingsInc_20140520_10-Q_EX-10.27_8605784_EX-10.27_Affiliate Agreement.pdf",
+      "page_number": 2,
+      "chunk_id": 2
+    },
+    {
+      "source": "automatic_renewal",
+      "target": "clause_18",
+      "relation": "REFERENCES",
+      "evidence": "unless otherwise terminated according to the cancellation or termination provisions contained in paragraph 18",
+      "doc_name": "CybergyHoldingsInc_20140520_10-Q_EX-10.27_8605784_EX-10.27_Affiliate Agreement.pdf",
+      "page_number": 2,
+      "chunk_id": 2
+    },
+    {
+      "source": "digital_cinema_affiliate_agreement",
+      "target": "clause_section_8_1",
+      "relation": "HAS_CLAUSE",
+      "evidence": "ARTICLE VIII TERM AND TERMINATION Section 8.1 Term",
+      "doc_name": "DigitalCinemaDestinationsCorp_20111220_S-1_EX-10.10_7346719_EX-10.10_Affiliate Agreement.pdf",
+      "page_number": 20,
+      "chunk_id": 91
+    },
+    {
+      "source": "digital_cinema_affiliate_agreement",
+      "target": "clause_section_8_2",
+      "relation": "HAS_CLAUSE",
+      "evidence": "Section 8.2 Termination by Either Party",
+      "doc_name": "DigitalCinemaDestinationsCorp_20111220_S-1_EX-10.10_7346719_EX-10.10_Affiliate Agreement.pdf",
+      "page_number": 20,
+      "chunk_id": 92
+    },
+    {
+      "source": "digital_cinema_affiliate_agreement",
+      "target": "clause_section_8_3",
+      "relation": "HAS_CLAUSE",
+      "evidence": "Section 8.3 Termination by NCM",
+      "doc_name": "DigitalCinemaDestinationsCorp_20111220_S-1_EX-10.10_7346719_EX-10.10_Affiliate Agreement.pdf",
+      "page_number": 21,
+      "chunk_id": 94
+    },
+    {
+      "source": "clause_section_8_1",
+      "target": "legal_concept_initial_term",
+      "relation": "REFERENCES",
+      "evidence": "continue for a period of five (5) years from the Effective Date (the \u201cInitial Term\u201d)",
+      "doc_name": "DigitalCinemaDestinationsCorp_20111220_S-1_EX-10.10_7346719_EX-10.10_Affiliate Agreement.pdf",
+      "page_number": 20,
+      "chunk_id": 91
+    },
+    {
+      "source": "clause_section_8_1",
+      "target": "legal_concept_renewal_term",
+      "relation": "REFERENCES",
+      "evidence": "a \u201cRenewal Term,\u201d and together with the Initial Term, the \u201cTerm\u201d",
+      "doc_name": "DigitalCinemaDestinationsCorp_20111220_S-1_EX-10.10_7346719_EX-10.10_Affiliate Agreement.pdf",
+      "page_number": 20,
+      "chunk_id": 91
+    },
+    {
+      "source": "clause_section_8_2",
+      "target": "requirement_notice",
+      "relation": "REQUIRES_NOTICE",
+      "evidence": "provide notice to the other not later than 180 days, nor sooner than 270 days",
+      "doc_name": "DigitalCinemaDestinationsCorp_20111220_S-1_EX-10.10_7346719_EX-10.10_Affiliate Agreement.pdf",
+      "page_number": 20,
+      "chunk_id": 92
+    },
+    {
+      "source": "clause_section_8_3",
+      "target": "party_ncm",
+      "relation": "APPLIES_TO",
+      "evidence": "NCM may terminate this Agreement upon thirty (30) days written notice",
+      "doc_name": "DigitalCinemaDestinationsCorp_20111220_S-1_EX-10.10_7346719_EX-10.10_Affiliate Agreement.pdf",
+      "page_number": 21,
+      "chunk_id": 94
+    },
+    {
+      "source": "clause_section_8_3",
+      "target": "party_network_affiliate",
+      "relation": "APPLIES_TO",
+      "evidence": "upon thirty (30) days written notice to Network Affiliate",
+      "doc_name": "DigitalCinemaDestinationsCorp_20111220_S-1_EX-10.10_7346719_EX-10.10_Affiliate Agreement.pdf",
+      "page_number": 21,
+      "chunk_id": 94
+    },
+    {
+      "source": "digital_cinema_affiliate_agreement",
+      "target": "party_ncm",
+      "relation": "APPLIES_TO",
+      "evidence": "NCM and its authorized agents shall have the right",
+      "doc_name": "DigitalCinemaDestinationsCorp_20111220_S-1_EX-10.10_7346719_EX-10.10_Affiliate Agreement.pdf",
+      "page_number": 20,
+      "chunk_id": 91
+    },
+    {
+      "source": "digital_cinema_affiliate_agreement",
+      "target": "party_network_affiliate",
+      "relation": "APPLIES_TO",
+      "evidence": "performance and satisfaction of Network Affiliate\u2019s obligations",
+      "doc_name": "DigitalCinemaDestinationsCorp_20111220_S-1_EX-10.10_7346719_EX-10.10_Affiliate Agreement.pdf",
+      "page_number": 20,
+      "chunk_id": 91
+    },
+    {
+      "source": "affiliate_agreement",
+      "target": "clause_2_4",
+      "relation": "HAS_CLAUSE",
+      "evidence": "2.4 Axiometric shall be solely responsible for providing all equipment",
+      "doc_name": "LinkPlusCorp_20050802_8-K_EX-10_3240252_EX-10_Affiliate Agreement.pdf",
+      "page_number": 2,
+      "chunk_id": 4
+    },
+    {
+      "source": "affiliate_agreement",
+      "target": "clause_2_6",
+      "relation": "HAS_CLAUSE",
+      "evidence": "2.6 Axiometric will have the right to terminate the license",
+      "doc_name": "LinkPlusCorp_20050802_8-K_EX-10_3240252_EX-10_Affiliate Agreement.pdf",
+      "page_number": 2,
+      "chunk_id": 4
+    },
+    {
+      "source": "affiliate_agreement",
+      "target": "clause_2_3",
+      "relation": "HAS_CLAUSE",
+      "evidence": "2.3 If LKPL requires space used by Axiometric",
+      "doc_name": "LinkPlusCorp_20050802_8-K_EX-10_3240252_EX-10_Affiliate Agreement.pdf",
+      "page_number": 1,
+      "chunk_id": 3
+    },
+    {
+      "source": "affiliate_agreement",
+      "target": "clause_3_5",
+      "relation": "HAS_CLAUSE",
+      "evidence": "3.5 Payments: As defined in section 3.3 above",
+      "doc_name": "LinkPlusCorp_20050802_8-K_EX-10_3240252_EX-10_Affiliate Agreement.pdf",
+      "page_number": 4,
+      "chunk_id": 16
+    },
+    {
+      "source": "affiliate_agreement",
+      "target": "clause_3_4",
+      "relation": "HAS_CLAUSE",
+      "evidence": "3.4 Manufacturing: During the term of this Agreement",
+      "doc_name": "LinkPlusCorp_20050802_8-K_EX-10_3240252_EX-10_Affiliate Agreement.pdf",
+      "page_number": 4,
+      "chunk_id": 15
+    },
+    {
+      "source": "affiliate_agreement",
+      "target": "clause_4_1",
+      "relation": "HAS_CLAUSE",
+      "evidence": "4. RELATIONSHIP OF THE PARTIES",
+      "doc_name": "LinkPlusCorp_20050802_8-K_EX-10_3240252_EX-10_Affiliate Agreement.pdf",
+      "page_number": 5,
+      "chunk_id": 19
+    },
+    {
+      "source": "affiliate_agreement",
+      "target": "clause_5",
+      "relation": "HAS_CLAUSE",
+      "evidence": "5. TERM This Agreement will remain in force for perpetuity",
+      "doc_name": "LinkPlusCorp_20050802_8-K_EX-10_3240252_EX-10_Affiliate Agreement.pdf",
+      "page_number": 5,
+      "chunk_id": 19
+    },
+    {
+      "source": "clause_2_4",
+      "target": "axiometric",
+      "relation": "APPLIES_TO",
+      "evidence": "Axiometric shall be solely responsible for providing all equipment",
+      "doc_name": "LinkPlusCorp_20050802_8-K_EX-10_3240252_EX-10_Affiliate Agreement.pdf",
+      "page_number": 2,
+      "chunk_id": 4
+    },
+    {
+      "source": "clause_2_6",
+      "target": "axiometric",
+      "relation": "APPLIES_TO",
+      "evidence": "Axiometric will have the right to terminate the license",
+      "doc_name": "LinkPlusCorp_20050802_8-K_EX-10_3240252_EX-10_Affiliate Agreement.pdf",
+      "page_number": 2,
+      "chunk_id": 4
+    },
+    {
+      "source": "clause_2_3",
+      "target": "lkpl",
+      "relation": "APPLIES_TO",
+      "evidence": "LKPL may terminate Axiometric's license",
+      "doc_name": "LinkPlusCorp_20050802_8-K_EX-10_3240252_EX-10_Affiliate Agreement.pdf",
+      "page_number": 1,
+      "chunk_id": 3
+    },
+    {
+      "source": "clause_3_4",
+      "target": "lkpl",
+      "relation": "APPLIES_TO",
+      "evidence": "As the preferred manufacturer, LKPL shall have first right of refusal",
+      "doc_name": "LinkPlusCorp_20050802_8-K_EX-10_3240252_EX-10_Affiliate Agreement.pdf",
+      "page_number": 4,
+      "chunk_id": 15
+    },
+    {
+      "source": "clause_4_1",
+      "target": "axiometric",
+      "relation": "APPLIES_TO",
+      "evidence": "The parties will be joint venturers only as to those activities",
+      "doc_name": "LinkPlusCorp_20050802_8-K_EX-10_3240252_EX-10_Affiliate Agreement.pdf",
+      "page_number": 5,
+      "chunk_id": 19
+    },
+    {
+      "source": "clause_4_1",
+      "target": "lkpl",
+      "relation": "APPLIES_TO",
+      "evidence": "The parties will be joint venturers only as to those activities",
+      "doc_name": "LinkPlusCorp_20050802_8-K_EX-10_3240252_EX-10_Affiliate Agreement.pdf",
+      "page_number": 5,
+      "chunk_id": 19
+    },
+    {
+      "source": "affiliate_agreement",
+      "target": "party_affiliate",
+      "relation": "APPLIES_TO",
+      "evidence": "Affiliate shall guarantee the above named properties",
+      "doc_name": "SouthernStarEnergyInc_20051202_SB-2A_EX-9_801890_EX-9_Affiliate Agreement.pdf",
+      "page_number": 7,
+      "chunk_id": 26
+    },
+    {
+      "source": "affiliate_agreement",
+      "target": "party_element_5",
+      "relation": "APPLIES_TO",
+      "evidence": "indemnify and keep fully indemnified the Software Publisher and element 5",
+      "doc_name": "SouthernStarEnergyInc_20051202_SB-2A_EX-9_801890_EX-9_Affiliate Agreement.pdf",
+      "page_number": 7,
+      "chunk_id": 26
+    },
+    {
+      "source": "affiliate_agreement",
+      "target": "party_software_publisher",
+      "relation": "APPLIES_TO",
+      "evidence": "indemnify and keep fully indemnified the Software Publisher",
+      "doc_name": "SouthernStarEnergyInc_20051202_SB-2A_EX-9_801890_EX-9_Affiliate Agreement.pdf",
+      "page_number": 7,
+      "chunk_id": 26
+    },
+    {
+      "source": "affiliate_agreement",
+      "target": "clause_indemnification",
+      "relation": "HAS_CLAUSE",
+      "evidence": "The Affiliate shall guarantee... and indemnify",
+      "doc_name": "SouthernStarEnergyInc_20051202_SB-2A_EX-9_801890_EX-9_Affiliate Agreement.pdf",
+      "page_number": 7,
+      "chunk_id": 26
+    },
+    {
+      "source": "affiliate_agreement",
+      "target": "clause_limitation_of_liability",
+      "relation": "HAS_CLAUSE",
+      "evidence": "\u00a7 6 Limitation of liability",
+      "doc_name": "SouthernStarEnergyInc_20051202_SB-2A_EX-9_801890_EX-9_Affiliate Agreement.pdf",
+      "page_number": 7,
+      "chunk_id": 26
+    },
+    {
+      "source": "affiliate_agreement",
+      "target": "clause_force_majeure",
+      "relation": "HAS_CLAUSE",
+      "evidence": "\u00a7 9 Final provisions (1) Force majeure",
+      "doc_name": "SouthernStarEnergyInc_20051202_SB-2A_EX-9_801890_EX-9_Affiliate Agreement.pdf",
+      "page_number": 8,
+      "chunk_id": 30
+    },
+    {
+      "source": "affiliate_agreement",
+      "target": "clause_agreement_period",
+      "relation": "HAS_CLAUSE",
+      "evidence": "\u00a7 7 Agreement period / Cancellation",
+      "doc_name": "SouthernStarEnergyInc_20051202_SB-2A_EX-9_801890_EX-9_Affiliate Agreement.pdf",
+      "page_number": 7,
+      "chunk_id": 28
+    },
+    {
+      "source": "affiliate_agreement",
+      "target": "clause_written_form",
+      "relation": "HAS_CLAUSE",
+      "evidence": "(2) Provision for written form",
+      "doc_name": "SouthernStarEnergyInc_20051202_SB-2A_EX-9_801890_EX-9_Affiliate Agreement.pdf",
+      "page_number": 8,
+      "chunk_id": 30
+    },
+    {
+      "source": "clause_force_majeure",
+      "target": "concept_force_majeure",
+      "relation": "REFERENCES",
+      "evidence": "If a party is unable to fulfill its obligations under the agreement for reason of force majeure",
+      "doc_name": "SouthernStarEnergyInc_20051202_SB-2A_EX-9_801890_EX-9_Affiliate Agreement.pdf",
+      "page_number": 8,
+      "chunk_id": 30
+    },
+    {
+      "source": "clause_agreement_period",
+      "target": "concept_advertising_cost_compensation",
+      "relation": "REFERENCES",
+      "evidence": "Affiliate is only eligible to earn the Advertising Cost Compensation",
+      "doc_name": "SouthernStarEnergyInc_20051202_SB-2A_EX-9_801890_EX-9_Affiliate Agreement.pdf",
+      "page_number": 8,
+      "chunk_id": 30
+    }
+  ]
+}
