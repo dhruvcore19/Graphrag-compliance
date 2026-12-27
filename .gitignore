@@ -4,3 +4,5 @@ __pycache__/
 .env
 qdrant_storage/
 data/*.pdf
+node_modules/
+dist/
