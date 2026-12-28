@@ -3,130 +3,356 @@ import gzip
 import json
 import os
 import re
+import sys
 import threading
 import time
+import traceback
 import uuid
 from collections import Counter
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-import truststore
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
-from fastembed import SparseTextEmbedding, TextEmbedding
-from fastembed.rerank.cross_encoder import TextCrossEncoder
-from google import genai
-from neo4j import GraphDatabase
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
-from qdrant_client import QdrantClient, models
+
+
+class _FastEmbedImportBlocker:
+    def find_spec(self, fullname, _path=None, _target=None):
+        if fullname == "fastembed" or fullname.startswith("fastembed."):
+            raise ModuleNotFoundError("Qdrant's optional FastEmbed adapter is deferred.")
+        return None
+
+
+_FASTEMBED_IMPORT_LOCK = threading.Lock()
+_fastembed_blocker = _FastEmbedImportBlocker()
+sys.meta_path.insert(0, _fastembed_blocker)
+try:
+    from qdrant_client import QdrantClient, models
+finally:
+    sys.meta_path.remove(_fastembed_blocker)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
+
+def _env(name: str, default: str = "") -> str:
+    raw = os.getenv(name)
+    value = raw.strip() if raw and raw.strip() else default.strip()
+    while len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+        value = value[1:-1].strip()
+    return value or default.strip()
+
+
+IS_VERCEL = bool(_env("VERCEL"))
+
+if IS_VERCEL:
+    for _cache_name, _cache_default in (
+        ("FASTEMBED_CACHE_PATH", "/tmp/fastembed_cache"),
+        ("HF_HOME", "/tmp/huggingface"),
+        ("XDG_CACHE_HOME", "/tmp/.cache"),
+    ):
+        os.environ[_cache_name] = _env(_cache_name, _cache_default)
+
+    _home = _env("HOME")
+    if not _home or not os.access(_home, os.W_OK):
+        os.environ["HOME"] = "/tmp"
+
+    for _cache_name in ("FASTEMBED_CACHE_PATH", "HF_HOME", "XDG_CACHE_HOME"):
+        try:
+            Path(os.environ[_cache_name]).mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            print(f"Warning: {_cache_name} cache setup failed ({type(exc).__name__}).", flush=True)
+
 DATA_DIR = BASE_DIR / "data"
 UPLOADS_DIR = DATA_DIR / "uploads"
-STORAGE_PATH = str(BASE_DIR / "qdrant_storage")
+QDRANT_STORAGE_DIR = BASE_DIR / "qdrant_storage"
 SEED_PATH = BASE_DIR / "outputs" / "qdrant_seed.json.gz"
-GRAPH_JSON_PATH = BASE_DIR / "outputs" / "knowledge_graph.json"
-
-_MEMORY_QDRANT: QdrantClient | None = None
-_MEMORY_LOCK = threading.Lock()
-
-
-def _is_memory_mode() -> bool:
-    if os.getenv("QDRANT_URL", "").strip():
-        return False
-    mode = os.getenv("QDRANT_MODE", "").strip().lower()
-    if mode == "memory" or os.getenv("VERCEL"):
-        return True
-    return not Path(STORAGE_PATH).exists()
-
-
-def _is_upload_enabled() -> bool:
-    raw = os.getenv("ENABLE_LIVE_UPLOAD", "").strip().lower()
-    if raw in ("1", "true", "yes", "on"):
-        return True
-    if raw in ("0", "false", "no", "off"):
-        return False
-    return not (bool(os.getenv("VERCEL")) or _is_memory_mode())
-
-
-def _load_memory_qdrant() -> QdrantClient:
-    global _MEMORY_QDRANT
-    with _MEMORY_LOCK:
-        if _MEMORY_QDRANT is not None:
-            return _MEMORY_QDRANT
-
-        client = QdrantClient(":memory:")
-        if not SEED_PATH.exists():
-            raise RuntimeError(f"Qdrant seed file not found at {SEED_PATH}")
-
-        with gzip.open(SEED_PATH, "rb") as fh:
-            seed = json.loads(fh.read().decode("utf-8"))
-
-        schema = seed["schema"]
-        dense_cfg = schema["dense"]
-        sparse_cfg = schema["sparse"]
-        distance = models.Distance(dense_cfg["distance"])
-        modifier = (
-            models.Modifier(sparse_cfg["modifier"])
-            if sparse_cfg.get("modifier") is not None
-            else None
-        )
-
-        client.create_collection(
-            collection_name=COLLECTION_NAME,
-            vectors_config={
-                dense_cfg["name"]: models.VectorParams(
-                    size=int(dense_cfg["size"]),
-                    distance=distance,
-                )
-            },
-            sparse_vectors_config={
-                sparse_cfg["name"]: models.SparseVectorParams(modifier=modifier)
-            },
-        )
-
-        points = seed.get("points", [])
-        batch_size = 64
-        for start in range(0, len(points), batch_size):
-            batch = points[start : start + batch_size]
-            structs = [
-                models.PointStruct(
-                    id=pt["id"],
-                    vector={
-                        dense_cfg["name"]: pt["vector"][dense_cfg["name"]],
-                        sparse_cfg["name"]: models.SparseVector(
-                            indices=pt["vector"][sparse_cfg["name"]]["indices"],
-                            values=pt["vector"][sparse_cfg["name"]]["values"],
-                        ),
-                    },
-                    payload=pt["payload"],
-                )
-                for pt in batch
-            ]
-            client.upsert(collection_name=COLLECTION_NAME, points=structs)
-
-        print(f"Loaded {len(points)} starter chunks into in-memory Qdrant from {SEED_PATH.name}.")
-        _MEMORY_QDRANT = client
-        return client
-
-
-def _init_qdrant_client() -> tuple[QdrantClient, str]:
-    qdrant_url = os.getenv("QDRANT_URL", "").strip()
-    if qdrant_url:
-        api_key = os.getenv("QDRANT_API_KEY", "").strip() or None
-        return QdrantClient(url=qdrant_url, api_key=api_key), "remote"
-    if _is_memory_mode():
-        return _load_memory_qdrant(), "memory"
-    return QdrantClient(path=STORAGE_PATH), "disk"
+KG_FALLBACK_PATH = BASE_DIR / "outputs" / "knowledge_graph.json"
 
 COLLECTION_NAME = "contracts_hybrid"
 DENSE_MODEL = "BAAI/bge-small-en-v1.5"
 SPARSE_MODEL = "Qdrant/bm25"
 RERANK_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"
+
+_QDRANT_CLIENT: QdrantClient | None = None
+_QDRANT_MODE: str | None = None
+_QDRANT_LOCK = threading.Lock()
+_NEO4J_DRIVER = None
+_NEO4J_LOCK = threading.Lock()
+_EMBEDDERS: tuple[object, object] | None = None
+_EMBEDDERS_LOCK = threading.Lock()
+_RERANKER = None
+_RERANKER_LOCK = threading.Lock()
+_GEMINI_CLIENT = None
+_GEMINI_LOCK = threading.Lock()
+_ERRORS: dict[str, str] = {}
+_ERRORS_LOCK = threading.Lock()
+_REQUEST_LOCK = threading.Lock()
+
+
+def _new_qdrant_client(*args, **kwargs) -> QdrantClient:
+    with _FASTEMBED_IMPORT_LOCK:
+        sys.meta_path.insert(0, _fastembed_blocker)
+        try:
+            return QdrantClient(*args, **kwargs)
+        finally:
+            sys.meta_path.remove(_fastembed_blocker)
+
+
+def _exception_type(exc: Exception) -> str:
+    return re.sub(r"[^A-Za-z0-9_.]", "", type(exc).__name__)[:80] or "Exception"
+
+
+def _record_error(component: str, exc: Exception) -> None:
+    key = f"{component}_error"
+    message = f"{component.capitalize()} unavailable ({_exception_type(exc)})."
+    with _ERRORS_LOCK:
+        _ERRORS[key] = message
+
+
+def _clear_error(component: str) -> None:
+    with _ERRORS_LOCK:
+        _ERRORS.pop(f"{component}_error", None)
+
+
+def _errors_snapshot() -> dict[str, str]:
+    with _ERRORS_LOCK:
+        return dict(_ERRORS)
+
+
+def _safe_traceback(exc: Exception) -> str:
+    frames = traceback.extract_tb(exc.__traceback__)
+    return "".join(
+        f'  File "{frame.filename}", line {frame.lineno}, in {frame.name}\n'
+        for frame in frames
+    )
+
+
+def _get_qdrant_mode() -> str:
+    if _env("QDRANT_URL"):
+        return "remote"
+    if _is_memory_mode():
+        return "memory"
+    return "disk"
+
+
+def _is_memory_mode() -> bool:
+    if _env("QDRANT_URL"):
+        return False
+    mode = _env("QDRANT_MODE").lower()
+    if mode == "memory" or IS_VERCEL:
+        return True
+    return not QDRANT_STORAGE_DIR.exists()
+
+
+def _is_upload_enabled() -> bool:
+    raw = _env("ENABLE_LIVE_UPLOAD").lower()
+    if raw in ("1", "true", "yes", "on"):
+        return True
+    if raw in ("0", "false", "no", "off"):
+        return False
+    return not (IS_VERCEL or _is_memory_mode())
+
+
+def _load_memory_qdrant(client: QdrantClient) -> int:
+    if not SEED_PATH.is_file():
+        raise FileNotFoundError("Qdrant seed file is missing.")
+    with gzip.open(SEED_PATH, "rt", encoding="utf-8") as fh:
+        seed = json.load(fh)
+
+    schema = seed["schema"]
+    dense_cfg = schema["dense"]
+    sparse_cfg = schema["sparse"]
+    dense_name = dense_cfg["name"]
+    sparse_name = sparse_cfg["name"]
+    dense_size = int(dense_cfg["size"])
+    if dense_size <= 0:
+        raise ValueError("Invalid dense vector size in Qdrant seed.")
+
+    client.create_collection(
+        collection_name=COLLECTION_NAME,
+        vectors_config={
+            dense_name: models.VectorParams(
+                size=dense_size,
+                distance=models.Distance(dense_cfg["distance"]),
+            )
+        },
+        sparse_vectors_config={
+            sparse_name: models.SparseVectorParams(
+                modifier=(
+                    models.Modifier(sparse_cfg["modifier"])
+                    if sparse_cfg.get("modifier") is not None
+                    else None
+                )
+            )
+        },
+    )
+
+    points = seed.get("points", [])
+    batch_size = 64
+    for start in range(0, len(points), batch_size):
+        batch = points[start : start + batch_size]
+        structs = []
+        for point in batch:
+            dense_vector = point["vector"][dense_name]
+            sparse_vector = point["vector"][sparse_name]
+            if len(dense_vector) != dense_size or len(sparse_vector["indices"]) != len(
+                sparse_vector["values"]
+            ):
+                raise ValueError("Qdrant seed vectors do not match the collection schema.")
+            structs.append(
+                models.PointStruct(
+                    id=point["id"],
+                    vector={
+                        dense_name: dense_vector,
+                        sparse_name: models.SparseVector(
+                            indices=sparse_vector["indices"],
+                            values=sparse_vector["values"],
+                        ),
+                    },
+                    payload=point["payload"],
+                )
+            )
+        client.upsert(collection_name=COLLECTION_NAME, points=structs)
+    return len(points)
+
+
+def _get_qdrant_client() -> QdrantClient:
+    global _QDRANT_CLIENT, _QDRANT_MODE
+    with _QDRANT_LOCK:
+        if _QDRANT_CLIENT is not None:
+            return _QDRANT_CLIENT
+        mode = _get_qdrant_mode()
+        client = None
+        try:
+            if mode == "remote":
+                client = _new_qdrant_client(
+                    url=_env("QDRANT_URL"),
+                    api_key=_env("QDRANT_API_KEY") or None,
+                )
+            elif mode == "memory":
+                client = _new_qdrant_client(":memory:")
+                loaded = _load_memory_qdrant(client)
+                print(
+                    f"Loaded {loaded} starter chunks into in-memory Qdrant.",
+                    flush=True,
+                )
+            else:
+                client = _new_qdrant_client(path=str(QDRANT_STORAGE_DIR))
+            _QDRANT_CLIENT = client
+            _QDRANT_MODE = mode
+            _clear_error("qdrant")
+            return client
+        except Exception as exc:
+            _record_error("qdrant", exc)
+            if client is not None:
+                try:
+                    client.close()
+                except Exception as close_exc:
+                    print(
+                        f"Warning: failed Qdrant cleanup ({_exception_type(close_exc)}).",
+                        flush=True,
+                    )
+            raise RuntimeError("Qdrant is unavailable.") from None
+
+
+def _get_neo4j_driver():
+    global _NEO4J_DRIVER
+    if not _neo4j_configured():
+        return None
+    with _NEO4J_LOCK:
+        if _NEO4J_DRIVER is not None:
+            return _NEO4J_DRIVER
+        try:
+            from neo4j import GraphDatabase
+
+            driver = GraphDatabase.driver(
+                _env("NEO4J_URI"),
+                auth=(_env("NEO4J_USERNAME"), _env("NEO4J_PASSWORD")),
+                connection_timeout=5.0,
+                max_connection_lifetime=300,
+            )
+            _NEO4J_DRIVER = driver
+            _clear_error("neo4j")
+            return driver
+        except Exception as exc:
+            _record_error("neo4j", exc)
+            return None
+
+
+def _get_embedders():
+    global _EMBEDDERS
+    with _EMBEDDERS_LOCK:
+        if _EMBEDDERS is not None:
+            return _EMBEDDERS
+        try:
+            with _FASTEMBED_IMPORT_LOCK:
+                from fastembed import SparseTextEmbedding, TextEmbedding
+
+            _EMBEDDERS = (
+                TextEmbedding(model_name=DENSE_MODEL),
+                SparseTextEmbedding(model_name=SPARSE_MODEL),
+            )
+            _clear_error("embedder")
+            return _EMBEDDERS
+        except Exception as exc:
+            _record_error("embedder", exc)
+            raise HTTPException(
+                status_code=503,
+                detail="Embedding models are unavailable. Please try again later.",
+            ) from None
+
+
+def _get_reranker():
+    global _RERANKER
+    with _RERANKER_LOCK:
+        if _RERANKER is not None:
+            return _RERANKER
+        try:
+            with _FASTEMBED_IMPORT_LOCK:
+                from fastembed.rerank.cross_encoder import TextCrossEncoder
+
+            _RERANKER = TextCrossEncoder(model_name=RERANK_MODEL)
+            _clear_error("embedder")
+            return _RERANKER
+        except Exception as exc:
+            _record_error("embedder", exc)
+            raise HTTPException(
+                status_code=503,
+                detail="The reranking model is unavailable. Please try again later.",
+            ) from None
+
+
+def _gemini_key() -> str:
+    key = _env("GEMINI_API_KEY")
+    return "" if (not key or key == "PASTE_YOUR_KEY_HERE") else key
+
+
+def _get_gemini_client():
+    global _GEMINI_CLIENT
+    if not _gemini_key():
+        _record_error("gemini", RuntimeError("GEMINI_API_KEY is not configured."))
+        raise HTTPException(status_code=503, detail="GEMINI_API_KEY is not configured.")
+    with _GEMINI_LOCK:
+        if _GEMINI_CLIENT is not None:
+            return _GEMINI_CLIENT
+        try:
+            from google import genai
+
+            _GEMINI_CLIENT = genai.Client(api_key=_gemini_key())
+            _clear_error("gemini")
+            return _GEMINI_CLIENT
+        except HTTPException:
+            raise
+        except Exception as exc:
+            _record_error("gemini", exc)
+            raise HTTPException(
+                status_code=503,
+                detail="Gemini is unavailable. Please try again later.",
+            ) from None
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024  # 20 MB
 CHUNK_SIZE = 1000
@@ -257,57 +483,56 @@ def extract_keywords(question: str) -> list[str]:
 
 
 def _neo4j_configured() -> bool:
-    uri = os.getenv("NEO4J_URI", "").strip()
-    username = os.getenv("NEO4J_USERNAME", "").strip()
-    password = os.getenv("NEO4J_PASSWORD", "").strip()
+    uri = _env("NEO4J_URI")
+    username = _env("NEO4J_USERNAME")
+    password = _env("NEO4J_PASSWORD")
     return bool(
         uri and username and password and "PASTE_" not in uri and "PASTE_" not in password
     )
 
 
-def _gemini_key() -> str:
-    key = os.getenv("GEMINI_API_KEY", "").strip()
-    return "" if (not key or key == "PASTE_YOUR_KEY_HERE") else key
-
-
 def _load_local_graph_fallback(doc_name: str | None, limit: int) -> dict:
-    if not GRAPH_JSON_PATH.exists():
+    if not KG_FALLBACK_PATH.is_file():
         return {"source": "unavailable", "nodes": [], "edges": []}
 
-    raw = json.loads(GRAPH_JSON_PATH.read_text(encoding="utf-8"))
-    nodes = raw.get("nodes", [])
-    edges = raw.get("edges", [])
+    try:
+        raw = json.loads(KG_FALLBACK_PATH.read_text(encoding="utf-8"))
+        nodes = raw.get("nodes", [])
+        edges = raw.get("edges", [])
 
-    if doc_name:
-        edges = [e for e in edges if e.get("doc_name") == doc_name]
-        keep_ids = {e["source"] for e in edges} | {e["target"] for e in edges}
-        nodes = [n for n in nodes if n.get("doc_name") == doc_name or n["id"] in keep_ids]
+        if doc_name:
+            edges = [e for e in edges if e.get("doc_name") == doc_name]
+            keep_ids = {e["source"] for e in edges} | {e["target"] for e in edges}
+            nodes = [n for n in nodes if n.get("doc_name") == doc_name or n["id"] in keep_ids]
 
-    edges = edges[:limit]
-    return {
-        "source": "local_json",
-        "nodes": [
-            {
-                "id": n["id"],
-                "name": n["name"],
-                "label": n.get("label", "Entity"),
-                "doc_name": n.get("doc_name", "unknown"),
-                "page_number": int(n.get("page_number", 0)),
-            }
-            for n in nodes
-        ],
-        "edges": [
-            {
-                "source": e["source"],
-                "target": e["target"],
-                "relation": e["relation"],
-                "evidence": e.get("evidence", ""),
-                "doc_name": e.get("doc_name", "unknown"),
-                "page_number": int(e.get("page_number", 0)),
-            }
-            for e in edges
-        ],
-    }
+        edges = edges[:limit]
+        return {
+            "source": "local_json",
+            "nodes": [
+                {
+                    "id": n["id"],
+                    "name": n["name"],
+                    "label": n.get("label", "Entity"),
+                    "doc_name": n.get("doc_name", "unknown"),
+                    "page_number": int(n.get("page_number", 0)),
+                }
+                for n in nodes
+            ],
+            "edges": [
+                {
+                    "source": e["source"],
+                    "target": e["target"],
+                    "relation": e["relation"],
+                    "evidence": e.get("evidence", ""),
+                    "doc_name": e.get("doc_name", "unknown"),
+                    "page_number": int(e.get("page_number", 0)),
+                }
+                for e in edges
+            ],
+        }
+    except Exception as exc:
+        _record_error("graph", exc)
+        return {"source": "unavailable", "nodes": [], "edges": []}
 
 
 def _build_subgraph(facts: list[dict]) -> dict:
@@ -351,51 +576,44 @@ def _build_subgraph(facts: list[dict]) -> dict:
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(_app: FastAPI):
     try:
-        truststore.inject_into_ssl()
-    except Exception as exc:
-        print(f"Warning: truststore SSL injection skipped ({type(exc).__name__}): {exc}")
+        if not IS_VERCEL:
+            try:
+                import truststore
 
-    if os.getenv("VERCEL") and not os.getenv("FASTEMBED_CACHE_PATH"):
-        os.environ["FASTEMBED_CACHE_PATH"] = "/tmp/fastembed_cache"
-
-    app.state.lock = threading.Lock()
-    app.state.model_name = (
-        os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
-    )
-    app.state.dense_model = TextEmbedding(model_name=DENSE_MODEL)
-    app.state.sparse_model = SparseTextEmbedding(model_name=SPARSE_MODEL)
-    app.state.reranker = TextCrossEncoder(model_name=RERANK_MODEL)
-    app.state.qdrant, app.state.qdrant_mode = _init_qdrant_client()
-    app.state.upload_enabled = _is_upload_enabled()
-
-    api_key = _gemini_key()
-    app.state.genai_client = genai.Client(api_key=api_key) if api_key else None
-
-    app.state.neo4j_driver = None
-    app.state.neo4j_database = os.getenv("NEO4J_DATABASE", "").strip() or None
-    if _neo4j_configured():
-        try:
-            driver = GraphDatabase.driver(
-                os.getenv("NEO4J_URI", "").strip(),
-                auth=(
-                    os.getenv("NEO4J_USERNAME", "").strip(),
-                    os.getenv("NEO4J_PASSWORD", "").strip(),
-                ),
-            )
-            driver.verify_connectivity()
-            app.state.neo4j_driver = driver
-        except Exception as exc:
-            print(f"Warning: Neo4j unavailable at startup ({type(exc).__name__}): {exc}")
-
-    try:
+                truststore.inject_into_ssl()
+            except Exception as exc:
+                print(
+                    f"Warning: truststore SSL injection skipped ({_exception_type(exc)}).",
+                    flush=True,
+                )
         yield
     finally:
-        if app.state.qdrant_mode != "memory":
-            app.state.qdrant.close()
-        if app.state.neo4j_driver is not None:
-            app.state.neo4j_driver.close()
+        global _QDRANT_CLIENT, _QDRANT_MODE, _NEO4J_DRIVER
+        with _QDRANT_LOCK:
+            if _QDRANT_CLIENT is not None:
+                try:
+                    _QDRANT_CLIENT.close()
+                except Exception as exc:
+                    print(
+                        f"Warning: Qdrant shutdown failed ({_exception_type(exc)}).",
+                        flush=True,
+                    )
+                finally:
+                    _QDRANT_CLIENT = None
+                    _QDRANT_MODE = None
+        with _NEO4J_LOCK:
+            if _NEO4J_DRIVER is not None:
+                try:
+                    _NEO4J_DRIVER.close()
+                except Exception as exc:
+                    print(
+                        f"Warning: Neo4j shutdown failed ({_exception_type(exc)}).",
+                        flush=True,
+                    )
+                finally:
+                    _NEO4J_DRIVER = None
 
 
 app = FastAPI(
@@ -403,6 +621,26 @@ app = FastAPI(
     version="0.5.0",
     lifespan=lifespan,
 )
+app.state.lock = _REQUEST_LOCK
+app.state.model_name = _env("GEMINI_MODEL") or "gemini-3.5-flash-lite"
+app.state.upload_enabled = _is_upload_enabled()
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(_request, exc: Exception):
+    error_type = _exception_type(exc)
+    print(
+        f"Unhandled API exception ({error_type}).\n{_safe_traceback(exc)}",
+        flush=True,
+    )
+    return JSONResponse(
+        status_code=500,
+        content={
+            "error": "Internal server error",
+            "error_type": error_type,
+            "detail": "An unexpected server error occurred.",
+        },
+    )
 
 _default_origins = [
     "http://localhost:5173",
@@ -410,7 +648,7 @@ _default_origins = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
 ]
-_extra_origins_raw = os.getenv("ALLOWED_ORIGINS", "").strip()
+_extra_origins_raw = _env("ALLOWED_ORIGINS")
 _cors_origins = (
     [o.strip() for o in _extra_origins_raw.split(",") if o.strip()]
     if _extra_origins_raw
@@ -432,6 +670,9 @@ def retrieve_and_rerank(
     candidate_k: int = 15,
     top_k: int = 6,
 ) -> list[dict]:
+    dense_model, sparse_model = _get_embedders()
+    reranker = _get_reranker()
+    qdrant = _get_qdrant_client()
     prefetch_filter = None
     if doc_filter:
         prefetch_filter = models.Filter(
@@ -443,15 +684,15 @@ def retrieve_and_rerank(
             ]
         )
 
-    with app.state.lock:
-        dense_query = next(app.state.dense_model.query_embed(question)).tolist()
-        sparse_raw = next(app.state.sparse_model.query_embed(question))
+    with _REQUEST_LOCK:
+        dense_query = next(dense_model.query_embed(question)).tolist()
+        sparse_raw = next(sparse_model.query_embed(question))
         sparse_query = models.SparseVector(
             indices=sparse_raw.indices.tolist(),
             values=sparse_raw.values.tolist(),
         )
 
-        response = app.state.qdrant.query_points(
+        response = qdrant.query_points(
             collection_name=COLLECTION_NAME,
             prefetch=[
                 models.Prefetch(
@@ -487,7 +728,7 @@ def retrieve_and_rerank(
         if not candidates:
             return []
 
-        scores = list(app.state.reranker.rerank(question, [c["text"] for c in candidates]))
+        scores = list(reranker.rerank(question, [c["text"] for c in candidates]))
 
     for cand, score in zip(candidates, scores):
         cand["rerank_score"] = float(score)
@@ -510,7 +751,7 @@ def fetch_graph_facts(
     doc_filter: str | None = None,
     limit: int = 20,
 ) -> list[dict]:
-    driver = app.state.neo4j_driver
+    driver = _get_neo4j_driver()
     if driver is None:
         return []
 
@@ -565,7 +806,7 @@ def fetch_graph_facts(
     """
 
     try:
-        with driver.session(database=app.state.neo4j_database) as session:
+        with driver.session(database=_env("NEO4J_DATABASE") or None) as session:
             result = session.run(
                 cypher,
                 doc_filter=doc_filter,
@@ -573,35 +814,51 @@ def fetch_graph_facts(
                 keywords=keywords,
                 limit=limit,
             )
-            return [dict(record) for record in result]
+            facts = [dict(record) for record in result]
+            _clear_error("neo4j")
+            return facts
     except Exception as exc:
-        print(f"Warning: Neo4j query failed ({type(exc).__name__}): {exc}")
+        _record_error("neo4j", exc)
         return []
 
 
 @app.get("/api/health")
 def health():
-    with app.state.lock:
-        info = app.state.qdrant.get_collection(COLLECTION_NAME)
+    qdrant_ok = False
+    points_count = 0
+    try:
+        qdrant = _get_qdrant_client()
+        with _REQUEST_LOCK:
+            info = qdrant.get_collection(COLLECTION_NAME)
         points_count = info.points_count or 0
-
+        qdrant_ok = True
+        _clear_error("qdrant")
+    except Exception as exc:
+        _record_error("qdrant", exc)
     neo4j_ok = False
-    if app.state.neo4j_driver is not None:
+    driver = _get_neo4j_driver()
+    if driver is not None:
         try:
-            app.state.neo4j_driver.verify_connectivity()
+            driver.verify_connectivity()
             neo4j_ok = True
-        except Exception:
-            neo4j_ok = False
+            _clear_error("neo4j")
+        except Exception as exc:
+            _record_error("neo4j", exc)
 
     return {
-        "status": "ok",
+        "status": "ok" if qdrant_ok else "degraded",
         "collection": COLLECTION_NAME,
         "qdrant_chunks": points_count,
-        "qdrant_mode": app.state.qdrant_mode,
+        "qdrant_mode": _QDRANT_MODE or _get_qdrant_mode(),
         "neo4j_connected": neo4j_ok,
-        "gemini_configured": app.state.genai_client is not None,
+        "gemini_configured": bool(_gemini_key()),
         "model": app.state.model_name,
         "upload_enabled": app.state.upload_enabled,
+        "seed_exists": SEED_PATH.is_file(),
+        "kg_fallback_exists": KG_FALLBACK_PATH.is_file(),
+        "data_pdfs_count": sum(1 for _ in DATA_DIR.glob("*.pdf")),
+        "python_version": ".".join(map(str, sys.version_info[:3])),
+        "errors": _errors_snapshot(),
     }
 
 
@@ -610,20 +867,27 @@ def keepalive():
     qdrant_ok = False
     points_count = 0
     try:
-        with app.state.lock:
-            info = app.state.qdrant.get_collection(COLLECTION_NAME)
+        qdrant = _get_qdrant_client()
+        with _REQUEST_LOCK:
+            info = qdrant.get_collection(COLLECTION_NAME)
             points_count = info.points_count or 0
             qdrant_ok = True
-    except Exception:
+        _clear_error("qdrant")
+    except Exception as exc:
+        _record_error("qdrant", exc)
         qdrant_ok = False
 
     neo4j_ok = False
-    if app.state.neo4j_driver is not None:
+    driver = _get_neo4j_driver()
+    if driver is not None:
         try:
-            with app.state.neo4j_driver.session(database=app.state.neo4j_database) as session:
+            with driver.session(database=_env("NEO4J_DATABASE") or None) as session:
                 rec = session.run("RETURN 1 AS ok").single()
                 neo4j_ok = bool(rec and rec["ok"] == 1)
-        except Exception:
+                if neo4j_ok:
+                    _clear_error("neo4j")
+        except Exception as exc:
+            _record_error("neo4j", exc)
             neo4j_ok = False
 
     return {
@@ -761,9 +1025,13 @@ def _extract_and_load_graph_for_upload(
     doc_name: str,
     chunks: list[dict],
 ) -> tuple[int, int, str | None]:
-    if app.state.genai_client is None:
-        return 0, 0, "Gemini API is not configured; skipped knowledge graph extraction."
-    if app.state.neo4j_driver is None:
+    try:
+        genai_client = _get_gemini_client()
+    except HTTPException as exc:
+        detail = exc.detail if isinstance(exc.detail, str) else "Gemini is unavailable."
+        return 0, 0, detail
+    driver = _get_neo4j_driver()
+    if driver is None:
         return 0, 0, "Neo4j is not connected; skipped knowledge graph extraction."
 
     ranked = sorted(chunks, key=lambda c: (-_keyword_score(c["text"]), c["chunk_id"]))
@@ -797,7 +1065,7 @@ def _extract_and_load_graph_for_upload(
                 "- Aim for 6 to 14 high-value nodes and 6 to 16 edges per batch.\n\n"
                 "Excerpts:\n" + "\n\n---\n\n".join(blocks)
             )
-            interaction = app.state.genai_client.interactions.create(
+            interaction = genai_client.interactions.create(
                 model=app.state.model_name,
                 input=prompt,
             )
@@ -846,7 +1114,7 @@ def _extract_and_load_graph_for_upload(
 
         nodes_added = 0
         edges_added = 0
-        with app.state.neo4j_driver.session(database=app.state.neo4j_database) as session:
+        with driver.session(database=_env("NEO4J_DATABASE") or None) as session:
             # On re-upload, clear prior uploaded relationships for this doc first
             session.run(
                 "MATCH ()-[r]->() WHERE r.doc_name = $doc_name AND r.is_uploaded = true DELETE r",
@@ -906,7 +1174,8 @@ def _extract_and_load_graph_for_upload(
 
         return nodes_added, edges_added, None
     except Exception as exc:
-        return 0, 0, f"{type(exc).__name__}: {exc}"
+        _record_error("gemini", exc)
+        return 0, 0, f"Graph extraction failed ({_exception_type(exc)})."
 
 
 def _process_pdf_upload(
@@ -914,13 +1183,20 @@ def _process_pdf_upload(
     raw_bytes: bytes,
     extract_graph: bool,
 ) -> dict:
-    import pymupdf  # Lazy import so serverless cold starts stay fast
+    try:
+        import pymupdf
+    except Exception as exc:
+        _record_error("pdf", exc)
+        raise HTTPException(
+            status_code=503,
+            detail="PDF processing is unavailable. Please try again later.",
+        ) from None
 
     # Validate readable PDF and extract text per 1-indexed page
     try:
         doc = pymupdf.open(stream=raw_bytes, filetype="pdf")
-    except Exception as exc:
-        raise HTTPException(status_code=415, detail=f"Invalid or corrupted PDF file: {exc}")
+    except Exception:
+        raise HTTPException(status_code=415, detail="Invalid or corrupted PDF file.") from None
 
     try:
         if doc.is_encrypted:
@@ -955,6 +1231,9 @@ def _process_pdf_upload(
             detail="No extractable text found in this PDF. Scanned/image-only PDFs are not supported yet.",
         )
 
+    dense_model, sparse_model = _get_embedders()
+    qdrant = _get_qdrant_client()
+
     # Write file into isolated data/uploads/
     UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
     target_path = (UPLOADS_DIR / safe_name).resolve()
@@ -966,9 +1245,9 @@ def _process_pdf_upload(
         must=[models.FieldCondition(key="doc_name", match=models.MatchValue(value=safe_name))]
     )
 
-    with app.state.lock:
+    with _REQUEST_LOCK:
         # Remove any stale chunks if re-uploading an existing user file
-        app.state.qdrant.delete(
+        qdrant.delete(
             collection_name=COLLECTION_NAME,
             points_selector=models.FilterSelector(filter=doc_filter),
         )
@@ -976,8 +1255,8 @@ def _process_pdf_upload(
         for start in range(0, len(chunks), UPLOAD_BATCH_SIZE):
             batch = chunks[start : start + UPLOAD_BATCH_SIZE]
             texts = [c["text"] for c in batch]
-            dense_vectors = list(app.state.dense_model.embed(texts))
-            sparse_vectors = list(app.state.sparse_model.embed(texts))
+            dense_vectors = list(dense_model.embed(texts))
+            sparse_vectors = list(sparse_model.embed(texts))
 
             points = []
             for ch, d_vec, s_vec in zip(batch, dense_vectors, sparse_vectors):
@@ -1000,7 +1279,7 @@ def _process_pdf_upload(
                         payload=ch,
                     )
                 )
-            app.state.qdrant.upsert(collection_name=COLLECTION_NAME, points=points)
+            qdrant.upsert(collection_name=COLLECTION_NAME, points=points)
 
     nodes_added = 0
     edges_added = 0
@@ -1037,18 +1316,19 @@ def _delete_uploaded_document(safe_name: str) -> dict:
         must=[models.FieldCondition(key="doc_name", match=models.MatchValue(value=safe_name))]
     )
 
-    with app.state.lock:
-        before = app.state.qdrant.count(
+    qdrant = _get_qdrant_client()
+    with _REQUEST_LOCK:
+        before = qdrant.count(
             collection_name=COLLECTION_NAME,
             count_filter=doc_filter,
             exact=True,
         ).count
         if before > 0:
-            app.state.qdrant.delete(
+            qdrant.delete(
                 collection_name=COLLECTION_NAME,
                 points_selector=models.FilterSelector(filter=doc_filter),
             )
-        after = app.state.qdrant.count(
+        after = qdrant.count(
             collection_name=COLLECTION_NAME,
             count_filter=doc_filter,
             exact=True,
@@ -1057,9 +1337,10 @@ def _delete_uploaded_document(safe_name: str) -> dict:
 
     edges_deleted = 0
     nodes_deleted = 0
-    if app.state.neo4j_driver is not None:
+    driver = _get_neo4j_driver()
+    if driver is not None:
         try:
-            with app.state.neo4j_driver.session(database=app.state.neo4j_database) as session:
+            with driver.session(database=_env("NEO4J_DATABASE") or None) as session:
                 edge_rec = session.run(
                     "MATCH ()-[r]->() WHERE r.doc_name = $doc_name "
                     "WITH r, count(r) AS cnt DELETE r RETURN sum(cnt) AS deleted",
@@ -1075,7 +1356,7 @@ def _delete_uploaded_document(safe_name: str) -> dict:
                 if node_rec and node_rec["deleted"]:
                     nodes_deleted = int(node_rec["deleted"])
         except Exception as exc:
-            print(f"Warning: Neo4j cleanup failed for {safe_name}: {exc}")
+            _record_error("neo4j", exc)
 
     upload_path.unlink()
 
@@ -1100,25 +1381,29 @@ def list_documents():
         # Fallback when starter PDFs are not bundled on disk: derive from Qdrant payloads
         counts: Counter[str] = Counter()
         uploaded_flags: dict[str, bool] = {}
-        with app.state.lock:
-            offset = None
-            while True:
-                points, next_offset = app.state.qdrant.scroll(
-                    collection_name=COLLECTION_NAME,
-                    limit=256,
-                    offset=offset,
-                    with_payload=True,
-                    with_vectors=False,
-                )
-                for pt in points:
-                    payload = pt.payload or {}
-                    name = str(payload.get("doc_name", "")).strip()
-                    if name:
-                        counts[name] += 1
-                        uploaded_flags[name] = bool(payload.get("is_uploaded", False))
-                if next_offset is None:
-                    break
-                offset = next_offset
+        try:
+            qdrant = _get_qdrant_client()
+            with _REQUEST_LOCK:
+                offset = None
+                while True:
+                    points, next_offset = qdrant.scroll(
+                        collection_name=COLLECTION_NAME,
+                        limit=256,
+                        offset=offset,
+                        with_payload=True,
+                        with_vectors=False,
+                    )
+                    for pt in points:
+                        payload = pt.payload or {}
+                        name = str(payload.get("doc_name", "")).strip()
+                        if name:
+                            counts[name] += 1
+                            uploaded_flags[name] = bool(payload.get("is_uploaded", False))
+                    if next_offset is None:
+                        break
+                    offset = next_offset
+        except Exception as exc:
+            _record_error("qdrant", exc)
         return {
             "documents": [
                 {
@@ -1140,17 +1425,28 @@ def list_documents():
                 )
             ]
         )
-        with app.state.lock:
-            count_res = app.state.qdrant.count(
-                collection_name=COLLECTION_NAME,
-                count_filter=doc_filter,
-                exact=True,
-            )
+        chunk_count = 0
+        try:
+            qdrant = _get_qdrant_client()
+            with _REQUEST_LOCK:
+                count_res = qdrant.count(
+                    collection_name=COLLECTION_NAME,
+                    count_filter=doc_filter,
+                    exact=True,
+                )
+            chunk_count = count_res.count
+        except Exception as exc:
+            _record_error("qdrant", exc)
+        try:
+            size_kb = round(pdf.stat().st_size / 1024, 1)
+        except OSError as exc:
+            _record_error("documents", exc)
+            size_kb = 0.0
         docs.append(
             {
                 "doc_name": pdf.name,
-                "size_kb": round(pdf.stat().st_size / 1024, 1),
-                "chunk_count": count_res.count,
+                "size_kb": size_kb,
+                "chunk_count": chunk_count,
                 "is_uploaded": is_uploaded,
             }
         )
@@ -1227,7 +1523,7 @@ def get_graph(
     doc_name: str | None = None,
     limit: int = Query(default=150, ge=1, le=500),
 ):
-    driver = app.state.neo4j_driver
+    driver = _get_neo4j_driver()
     if driver is None:
         return _load_local_graph_fallback(doc_name, limit)
 
@@ -1253,12 +1549,13 @@ def get_graph(
     """
 
     try:
-        with driver.session(database=app.state.neo4j_database) as session:
+        with driver.session(database=_env("NEO4J_DATABASE") or None) as session:
             rows = [dict(rec) for rec in session.run(cypher, doc_name=doc_name, limit=limit)]
         subgraph = _build_subgraph(rows)
+        _clear_error("neo4j")
         return {"source": "neo4j", **subgraph}
     except Exception as exc:
-        print(f"Warning: falling back to local graph JSON ({type(exc).__name__}): {exc}")
+        _record_error("neo4j", exc)
         return _load_local_graph_fallback(doc_name, limit)
 
 
@@ -1298,14 +1595,22 @@ def ask(req: AskRequest):
     if len(question) > 500:
         raise HTTPException(status_code=400, detail="Question must be 500 characters or fewer.")
 
-    if app.state.genai_client is None:
-        raise HTTPException(status_code=500, detail="GEMINI_API_KEY is missing in .env.")
+    genai_client = _get_gemini_client()
 
     t0 = time.perf_counter()
     doc_filter = req.doc_name.strip() if req.doc_name else None
     keywords = extract_keywords(question)
 
-    chunks = retrieve_and_rerank(question, doc_filter=doc_filter, top_k=req.top_k)
+    try:
+        chunks = retrieve_and_rerank(question, doc_filter=doc_filter, top_k=req.top_k)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        _record_error("qdrant", exc)
+        raise HTTPException(
+            status_code=503,
+            detail="Hybrid search is temporarily unavailable. Please try again later.",
+        ) from None
     if not chunks:
         return AskResponse(
             question=question,
@@ -1368,13 +1673,18 @@ def ask(req: AskRequest):
     )
 
     try:
-        interaction = app.state.genai_client.interactions.create(
+        interaction = genai_client.interactions.create(
             model=app.state.model_name,
             input=prompt,
         )
+        _clear_error("gemini")
         answer_text = (interaction.output_text or "").strip()
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Gemini generation failed: {exc}")
+        _record_error("gemini", exc)
+        raise HTTPException(
+            status_code=502,
+            detail=f"Gemini generation failed ({_exception_type(exc)}).",
+        ) from None
 
     graph_facts = [
         GraphFact(
