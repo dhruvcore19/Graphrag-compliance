@@ -1,0 +1,9 @@
+venv/
+frontend/node_modules/
+frontend/dist/
+qdrant_storage/
+data/uploads/
+outputs/eval_*
+.env
+__pycache__/
+*.pyc

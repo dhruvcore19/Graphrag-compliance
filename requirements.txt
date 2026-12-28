@@ -6,6 +6,4 @@ neo4j
 truststore
 fastapi
 uvicorn[standard]
-openai
-pandas
 python-multipart

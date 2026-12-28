@@ -713,6 +713,12 @@ export default function App() {
 
         {/* 4. GROUNDED ANSWER & SOURCE CLAUSE */}
         <section id="answer-view" className="scroll-mt-24 flex flex-col gap-6">
+          {health && !health.neo4j_connected && (
+            <div className="rounded-2xl border border-[#B8893B]/40 bg-[#FFEEDA]/70 px-5 py-3 text-xs text-[#432C00]">
+              Neo4j graph database is currently paused — showing the bundled graph snapshot
+              and answering queries in <strong>Vector-Only</strong> mode.
+            </div>
+          )}
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <span className="font-tech text-[11px] uppercase tracking-wider text-[#8A6420]">
@@ -965,7 +971,7 @@ export default function App() {
                     <FileText className="h-5 w-5" />
                   </span>
                   <div className="flex items-center gap-1.5">
-                    {doc.is_uploaded && (
+                    {doc.is_uploaded && health?.upload_enabled !== false && (
                       <span className="inline-flex items-center rounded-full bg-[#FFEEDA] px-2.5 py-1 text-[11px] font-semibold text-[#432C00]">
                         Uploaded
                       </span>
@@ -991,7 +997,7 @@ export default function App() {
                   <span>PDF · {formatFileSize(doc.size_kb)}</span>
                 </div>
 
-                {doc.is_uploaded && confirmDeleteDoc === doc.doc_name ? (
+                {doc.is_uploaded && health?.upload_enabled !== false && confirmDeleteDoc === doc.doc_name ? (
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
@@ -1034,7 +1040,7 @@ export default function App() {
                     >
                       Graph
                     </button>
-                    {doc.is_uploaded && (
+                    {doc.is_uploaded && health?.upload_enabled !== false && (
                       <button
                         type="button"
                         aria-label={`Delete ${doc.doc_name}`}
@@ -1050,28 +1056,43 @@ export default function App() {
               </TiltCard>
             ))}
 
-            <UploadContractCard
-              onUploaded={(res) => {
-                void refreshCorpusData()
-                showToast(
-                  'ok',
-                  `Uploaded ${shortDocName(res.doc_name)} · ${res.chunk_count} chunks indexed`,
-                )
-              }}
-              onInspectPdf={(docName) =>
-                setPdfCitation({ doc_name: docName, page_number: 1 })
-              }
-              onAskAboutDoc={(docName) => {
-                setSelectedDoc(docName)
-                setQuestion(`Summarize the key obligations and termination terms in ${shortDocName(docName)}.`)
-                window.scrollTo({ top: 0, behavior: 'smooth' })
-                window.setTimeout(() => searchInputRef.current?.focus(), 220)
-              }}
-              onViewGraph={(docName) => {
-                setGraphDocFilter(docName)
-                scrollTo('knowledge-graph')
-              }}
-            />
+            {health?.upload_enabled === false ? (
+              <div className="flex flex-col justify-center gap-3 rounded-[20px] border border-dashed border-[#D8D2C5] bg-[#FAF8F4]/90 p-7 text-center">
+                <span className="mx-auto inline-flex items-center rounded-full bg-[#FFEEDA] px-3 py-1 font-tech text-[11px] font-medium text-[#432C00]">
+                  Read-only demo
+                </span>
+                <p className="font-editorial text-[24px] leading-snug text-[#141A2B]">
+                  Public contract showcase
+                </p>
+                <p className="text-xs leading-relaxed text-[#4F586B]">
+                  Read-only public demo — exploring the 5 pre-indexed CUAD contracts. Run
+                  locally to upload your own PDFs.
+                </p>
+              </div>
+            ) : (
+              <UploadContractCard
+                onUploaded={(res) => {
+                  void refreshCorpusData()
+                  showToast(
+                    'ok',
+                    `Uploaded ${shortDocName(res.doc_name)} · ${res.chunk_count} chunks indexed`,
+                  )
+                }}
+                onInspectPdf={(docName) =>
+                  setPdfCitation({ doc_name: docName, page_number: 1 })
+                }
+                onAskAboutDoc={(docName) => {
+                  setSelectedDoc(docName)
+                  setQuestion(`Summarize the key obligations and termination terms in ${shortDocName(docName)}.`)
+                  window.scrollTo({ top: 0, behavior: 'smooth' })
+                  window.setTimeout(() => searchInputRef.current?.focus(), 220)
+                }}
+                onViewGraph={(docName) => {
+                  setGraphDocFilter(docName)
+                  scrollTo('knowledge-graph')
+                }}
+              />
+            )}
           </div>
         </section>
 

@@ -1,0 +1,15 @@
+{
+  "services": {
+    "backend": {
+      "framework": "fastapi",
+      "root": ".",
+      "entrypoint": "src.api:app",
+      "routePrefix": "/api"
+    },
+    "frontend": {
+      "framework": "vite",
+      "root": "frontend",
+      "routePrefix": "/"
+    }
+  }
+}

@@ -15,9 +15,11 @@ export interface HealthResponse {
   status: string
   collection: string
   qdrant_chunks: number
+  qdrant_mode?: string
   neo4j_connected: boolean
   gemini_configured: boolean
   model: string
+  upload_enabled?: boolean
 }
 
 export interface DocumentItem {

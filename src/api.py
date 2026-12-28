@@ -1,14 +1,15 @@
 import asyncio
+import gzip
 import json
 import os
 import re
 import threading
 import time
 import uuid
+from collections import Counter
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-import pymupdf
 import truststore
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
@@ -27,7 +28,100 @@ load_dotenv(BASE_DIR / ".env")
 DATA_DIR = BASE_DIR / "data"
 UPLOADS_DIR = DATA_DIR / "uploads"
 STORAGE_PATH = str(BASE_DIR / "qdrant_storage")
+SEED_PATH = BASE_DIR / "outputs" / "qdrant_seed.json.gz"
 GRAPH_JSON_PATH = BASE_DIR / "outputs" / "knowledge_graph.json"
+
+_MEMORY_QDRANT: QdrantClient | None = None
+_MEMORY_LOCK = threading.Lock()
+
+
+def _is_memory_mode() -> bool:
+    if os.getenv("QDRANT_URL", "").strip():
+        return False
+    mode = os.getenv("QDRANT_MODE", "").strip().lower()
+    if mode == "memory" or os.getenv("VERCEL"):
+        return True
+    return not Path(STORAGE_PATH).exists()
+
+
+def _is_upload_enabled() -> bool:
+    raw = os.getenv("ENABLE_LIVE_UPLOAD", "").strip().lower()
+    if raw in ("1", "true", "yes", "on"):
+        return True
+    if raw in ("0", "false", "no", "off"):
+        return False
+    return not (bool(os.getenv("VERCEL")) or _is_memory_mode())
+
+
+def _load_memory_qdrant() -> QdrantClient:
+    global _MEMORY_QDRANT
+    with _MEMORY_LOCK:
+        if _MEMORY_QDRANT is not None:
+            return _MEMORY_QDRANT
+
+        client = QdrantClient(":memory:")
+        if not SEED_PATH.exists():
+            raise RuntimeError(f"Qdrant seed file not found at {SEED_PATH}")
+
+        with gzip.open(SEED_PATH, "rb") as fh:
+            seed = json.loads(fh.read().decode("utf-8"))
+
+        schema = seed["schema"]
+        dense_cfg = schema["dense"]
+        sparse_cfg = schema["sparse"]
+        distance = models.Distance(dense_cfg["distance"])
+        modifier = (
+            models.Modifier(sparse_cfg["modifier"])
+            if sparse_cfg.get("modifier") is not None
+            else None
+        )
+
+        client.create_collection(
+            collection_name=COLLECTION_NAME,
+            vectors_config={
+                dense_cfg["name"]: models.VectorParams(
+                    size=int(dense_cfg["size"]),
+                    distance=distance,
+                )
+            },
+            sparse_vectors_config={
+                sparse_cfg["name"]: models.SparseVectorParams(modifier=modifier)
+            },
+        )
+
+        points = seed.get("points", [])
+        batch_size = 64
+        for start in range(0, len(points), batch_size):
+            batch = points[start : start + batch_size]
+            structs = [
+                models.PointStruct(
+                    id=pt["id"],
+                    vector={
+                        dense_cfg["name"]: pt["vector"][dense_cfg["name"]],
+                        sparse_cfg["name"]: models.SparseVector(
+                            indices=pt["vector"][sparse_cfg["name"]]["indices"],
+                            values=pt["vector"][sparse_cfg["name"]]["values"],
+                        ),
+                    },
+                    payload=pt["payload"],
+                )
+                for pt in batch
+            ]
+            client.upsert(collection_name=COLLECTION_NAME, points=structs)
+
+        print(f"Loaded {len(points)} starter chunks into in-memory Qdrant from {SEED_PATH.name}.")
+        _MEMORY_QDRANT = client
+        return client
+
+
+def _init_qdrant_client() -> tuple[QdrantClient, str]:
+    qdrant_url = os.getenv("QDRANT_URL", "").strip()
+    if qdrant_url:
+        api_key = os.getenv("QDRANT_API_KEY", "").strip() or None
+        return QdrantClient(url=qdrant_url, api_key=api_key), "remote"
+    if _is_memory_mode():
+        return _load_memory_qdrant(), "memory"
+    return QdrantClient(path=STORAGE_PATH), "disk"
 
 COLLECTION_NAME = "contracts_hybrid"
 DENSE_MODEL = "BAAI/bge-small-en-v1.5"
@@ -80,7 +174,7 @@ STOP_WORDS = {
 
 
 class AskRequest(BaseModel):
-    question: str = Field(..., min_length=3, max_length=1000)
+    question: str = Field(...)
     top_k: int = Field(default=6, ge=1, le=8)
     doc_name: str | None = None
     use_graph: bool = True
@@ -258,7 +352,13 @@ def _build_subgraph(facts: list[dict]) -> dict:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    truststore.inject_into_ssl()
+    try:
+        truststore.inject_into_ssl()
+    except Exception as exc:
+        print(f"Warning: truststore SSL injection skipped ({type(exc).__name__}): {exc}")
+
+    if os.getenv("VERCEL") and not os.getenv("FASTEMBED_CACHE_PATH"):
+        os.environ["FASTEMBED_CACHE_PATH"] = "/tmp/fastembed_cache"
 
     app.state.lock = threading.Lock()
     app.state.model_name = (
@@ -267,7 +367,8 @@ async def lifespan(app: FastAPI):
     app.state.dense_model = TextEmbedding(model_name=DENSE_MODEL)
     app.state.sparse_model = SparseTextEmbedding(model_name=SPARSE_MODEL)
     app.state.reranker = TextCrossEncoder(model_name=RERANK_MODEL)
-    app.state.qdrant = QdrantClient(path=STORAGE_PATH)
+    app.state.qdrant, app.state.qdrant_mode = _init_qdrant_client()
+    app.state.upload_enabled = _is_upload_enabled()
 
     api_key = _gemini_key()
     app.state.genai_client = genai.Client(api_key=api_key) if api_key else None
@@ -291,25 +392,34 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
-        app.state.qdrant.close()
+        if app.state.qdrant_mode != "memory":
+            app.state.qdrant.close()
         if app.state.neo4j_driver is not None:
             app.state.neo4j_driver.close()
 
 
 app = FastAPI(
     title="GraphRAG Legal Compliance API",
-    version="0.4.0",
+    version="0.5.0",
     lifespan=lifespan,
+)
+
+_default_origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+]
+_extra_origins_raw = os.getenv("ALLOWED_ORIGINS", "").strip()
+_cors_origins = (
+    [o.strip() for o in _extra_origins_raw.split(",") if o.strip()]
+    if _extra_origins_raw
+    else _default_origins
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-    ],
+    allow_origins=_cors_origins,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -487,9 +597,40 @@ def health():
         "status": "ok",
         "collection": COLLECTION_NAME,
         "qdrant_chunks": points_count,
+        "qdrant_mode": app.state.qdrant_mode,
         "neo4j_connected": neo4j_ok,
         "gemini_configured": app.state.genai_client is not None,
         "model": app.state.model_name,
+        "upload_enabled": app.state.upload_enabled,
+    }
+
+
+@app.get("/api/keepalive")
+def keepalive():
+    qdrant_ok = False
+    points_count = 0
+    try:
+        with app.state.lock:
+            info = app.state.qdrant.get_collection(COLLECTION_NAME)
+            points_count = info.points_count or 0
+            qdrant_ok = True
+    except Exception:
+        qdrant_ok = False
+
+    neo4j_ok = False
+    if app.state.neo4j_driver is not None:
+        try:
+            with app.state.neo4j_driver.session(database=app.state.neo4j_database) as session:
+                rec = session.run("RETURN 1 AS ok").single()
+                neo4j_ok = bool(rec and rec["ok"] == 1)
+        except Exception:
+            neo4j_ok = False
+
+    return {
+        "ok": qdrant_ok,
+        "qdrant_ok": qdrant_ok,
+        "qdrant_chunks": points_count,
+        "neo4j_ok": neo4j_ok,
     }
 
 
@@ -773,6 +914,8 @@ def _process_pdf_upload(
     raw_bytes: bytes,
     extract_graph: bool,
 ) -> dict:
+    import pymupdf  # Lazy import so serverless cold starts stay fast
+
     # Validate readable PDF and extract text per 1-indexed page
     try:
         doc = pymupdf.open(stream=raw_bytes, filetype="pdf")
@@ -953,6 +1096,41 @@ def list_documents():
     if UPLOADS_DIR.exists():
         sources.extend((pdf, True) for pdf in sorted(UPLOADS_DIR.glob("*.pdf")))
 
+    if not sources:
+        # Fallback when starter PDFs are not bundled on disk: derive from Qdrant payloads
+        counts: Counter[str] = Counter()
+        uploaded_flags: dict[str, bool] = {}
+        with app.state.lock:
+            offset = None
+            while True:
+                points, next_offset = app.state.qdrant.scroll(
+                    collection_name=COLLECTION_NAME,
+                    limit=256,
+                    offset=offset,
+                    with_payload=True,
+                    with_vectors=False,
+                )
+                for pt in points:
+                    payload = pt.payload or {}
+                    name = str(payload.get("doc_name", "")).strip()
+                    if name:
+                        counts[name] += 1
+                        uploaded_flags[name] = bool(payload.get("is_uploaded", False))
+                if next_offset is None:
+                    break
+                offset = next_offset
+        return {
+            "documents": [
+                {
+                    "doc_name": name,
+                    "size_kb": 0.0,
+                    "chunk_count": counts[name],
+                    "is_uploaded": uploaded_flags.get(name, False),
+                }
+                for name in sorted(counts)
+            ]
+        }
+
     for pdf, is_uploaded in sources:
         doc_filter = models.Filter(
             must=[
@@ -984,6 +1162,12 @@ async def upload_document(
     file: UploadFile = File(...),
     extract_graph: bool = Form(default=False),
 ):
+    if not app.state.upload_enabled:
+        raise HTTPException(
+            status_code=403,
+            detail="Live PDF uploads are disabled on this public demo.",
+        )
+
     raw_name = (file.filename or "").strip()
     safe_name = Path(raw_name).name
     if not safe_name or safe_name != raw_name:
@@ -1025,6 +1209,12 @@ async def upload_document(
 
 @app.delete("/api/documents/{doc_name}")
 async def delete_document(doc_name: str):
+    if not app.state.upload_enabled:
+        raise HTTPException(
+            status_code=403,
+            detail="Live PDF uploads are disabled on this public demo.",
+        )
+
     safe_name = Path(doc_name).name
     if not safe_name or safe_name != doc_name or not safe_name.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Invalid PDF filename.")
@@ -1102,11 +1292,16 @@ def get_pdf(doc_name: str):
 
 @app.post("/api/ask", response_model=AskResponse)
 def ask(req: AskRequest):
+    question = req.question.strip()
+    if len(question) < 3:
+        raise HTTPException(status_code=400, detail="Question must be at least 3 characters.")
+    if len(question) > 500:
+        raise HTTPException(status_code=400, detail="Question must be 500 characters or fewer.")
+
     if app.state.genai_client is None:
         raise HTTPException(status_code=500, detail="GEMINI_API_KEY is missing in .env.")
 
     t0 = time.perf_counter()
-    question = req.question.strip()
     doc_filter = req.doc_name.strip() if req.doc_name else None
     keywords = extract_keywords(question)
 
