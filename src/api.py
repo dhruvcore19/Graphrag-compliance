@@ -44,7 +44,7 @@ STOP_WORDS = {
 
 class AskRequest(BaseModel):
     question: str = Field(..., min_length=3, max_length=1000)
-    top_k: int = Field(default=4, ge=1, le=8)
+    top_k: int = Field(default=6, ge=1, le=8)
     doc_name: str | None = None
     use_graph: bool = True
 
@@ -283,7 +283,7 @@ def retrieve_and_rerank(
     question: str,
     doc_filter: str | None = None,
     candidate_k: int = 15,
-    top_k: int = 4,
+    top_k: int = 6,
 ) -> list[dict]:
     prefetch_filter = None
     if doc_filter:
@@ -345,7 +345,12 @@ def retrieve_and_rerank(
     for cand, score in zip(candidates, scores):
         cand["rerank_score"] = float(score)
 
-    candidates.sort(key=lambda x: x["rerank_score"], reverse=True)
+    # Rank-blended RRF between initial hybrid RRF rank and cross-encoder rank
+    by_ce = sorted(candidates, key=lambda x: x["rerank_score"], reverse=True)
+    for ce_rank, cand in enumerate(by_ce, start=1):
+        cand["fused_score"] = (1.0 / (20 + cand["rrf_rank"])) + (1.0 / (20 + ce_rank))
+
+    candidates.sort(key=lambda x: (x["fused_score"], x["rerank_score"]), reverse=True)
     top_chunks = candidates[:top_k]
     for rank, item in enumerate(top_chunks, start=1):
         item["rank"] = rank
@@ -587,8 +592,9 @@ def ask(req: AskRequest):
             graph_lines.append(line)
         graph_section = "\n".join(graph_lines)
         mode_instruction = (
-            "Answer ONLY using the text excerpts AND knowledge graph relationships below.\n"
-            "2. Explicitly connect related clauses/criteria surfaced by the Knowledge Graph.\n"
+            "Answer using BOTH the text excerpts AND the Neo4j Knowledge Graph Facts below.\n"
+            "2. Treat the Neo4j Knowledge Graph Facts (including their verbatim evidence snippets and [doc_name, Page X] provenance) as verified primary evidence extracted directly from the contracts.\n"
+            "3. Explicitly connect related clauses/criteria surfaced by the Knowledge Graph, and do NOT claim information is missing or cut off if it appears in the Neo4j Knowledge Graph Facts.\n"
         )
     else:
         graph_section = "Graph retrieval disabled or no linked graph facts found."

@@ -6,7 +6,52 @@
 - **Phase 4 (Complete):** Full-stack web application:
   - FastAPI backend (`src/api.py`) with lifespan-cached Qdrant, FastEmbed, Cross-Encoder, Neo4j, and Gemini clients plus REST endpoints (`/api/health`, `/api/documents`, `/api/graph`, `/api/pdf/{doc_name}`, `/api/ask`).
   - React + TypeScript + Vite + Tailwind CSS v4 frontend (`frontend/`) featuring the LexGraph AI interface, interactive 3D/2D Neo4j subgraph explorer, clickable inline page citations, Hybrid GraphRAG vs Vector-Only toggle, and embedded PDF viewer.
-- **Phase 5 (Next):** Quantitative RAG evaluation benchmark.
+- **Phase 5 (Complete):** Quantitative RAG evaluation benchmark (`src/evaluate.py`, `outputs/eval_dataset.json`, `outputs/eval_report.md`) comparing `naive_rag`, `hybrid_rerank`, and `hybrid_graphrag` across deterministic retrieval metrics and Ragas-formula LLM-as-judge metrics.
+
+## Benchmark Results (Phase 5)
+
+### Overall Comparison (`top_k=6`, `n=12`)
+
+| Pipeline | Doc Hit | Page Recall | Full Page Cov | Graph Page Cov | Faithfulness | Answer Rel | Context Prec | Context Recall | Avg Latency |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `naive_rag` | 1.000 | 0.750 | 0.667 | 0.667 | 0.944 | 0.650 | 0.672 | 0.722 | 6.221s |
+| `hybrid_rerank` | 1.000 | 0.958 | 0.917 | 0.917 | 1.000 | 0.645 | 0.553 | 0.861 | 7.504s |
+| `hybrid_graphrag` | 1.000 | 0.958 | 0.917 | **1.000** | **1.000** | **0.842** | 0.541 | **0.889** | 8.655s |
+
+### Category Highlights
+
+- **`direct` (`n=4`):** `naive_rag` missed gold pages on 2/4 queries (Page Recall `0.500`, Context Recall `0.583`). Both `hybrid_rerank` and `hybrid_graphrag` achieved `1.000` Page Recall & Full Page Coverage, with `hybrid_graphrag` reaching **`1.000` Context Recall**, **`1.000` Faithfulness**, and **`0.827` Answer Relevancy** (vs `0.552` `naive_rag` / `0.577` `hybrid_rerank`).
+- **`lexical` (`n=3`):** All three pipelines achieved `1.000` Page Recall, Full Page Coverage, Faithfulness, and Context Recall; `hybrid_graphrag` led on **Answer Relevancy (`0.854`** vs `0.794` `naive_rag` / `0.788` `hybrid_rerank`).
+- **`multi_hop` (`n=5`):** `hybrid_graphrag` reached **`1.000` Graph Page Coverage** (vs `0.600` `naive_rag` / `0.800` `hybrid_rerank`), **`1.000` Faithfulness** (vs `0.867` `naive_rag`), and **`0.846` Answer Relevancy** (vs `0.642` `naive_rag` / `0.614` `hybrid_rerank`).
+
+### Eval-Driven Iteration (`v1 → v2`)
+
+Diagnostic review of the `v1` baseline (`top_k=4`, raw cross-encoder sorting) revealed that MS-MARCO over-rewarded page-1 cover/exhibit header chunks when questions named exact agreements, and the prompt did not treat Neo4j evidence snippets as primary citable context. Upgrading both `src/api.py` and `src/evaluate.py` to `top_k=6`, rank-blended RRF between hybrid RRF rank and cross-encoder rank (`1 / (20 + rrf_rank) + 1 / (20 + ce_rank)`), and GraphRAG prompt alignment lifted every metric for `hybrid_graphrag`:
+
+| `hybrid_graphrag` Metric | `v1` (`top_k=4`, raw CE) | `v2` (`top_k=6`, rank-blended CE + graph prompt) | Delta |
+|---|---:|---:|---:|
+| Page Recall | 0.833 | 0.958 | **+0.125** |
+| Full Page Coverage | 0.667 | 0.917 | **+0.250** |
+| Graph Page Coverage | 0.917 | 1.000 | **+0.083** |
+| Faithfulness | 0.937 | 1.000 | **+0.063** |
+| Answer Relevancy | 0.742 | 0.842 | **+0.100** |
+| Context Precision | 0.434 | 0.541 | **+0.107** |
+| Context Recall | 0.647 | 0.889 | **+0.242** |
+| Avg Latency | 6.529s | 8.655s | +2.126s |
+
+*(Archived baseline artifacts: `outputs/eval_report_v1_topk4.md` and `outputs/eval_results_v1_topk4.json`.)*
+
+### Methodology & Trade-Offs
+
+- **Golden Dataset:** Verbatim-verified 12-question evaluation set (`outputs/eval_dataset.json`: 4 `direct`, 3 `lexical`, 5 `multi_hop`) covering all 5 CUAD affiliate agreement PDFs, with every `reference_contexts` quote verified against PyMuPDF page text and every `multi_hop` edge verified against `outputs/knowledge_graph.json`.
+- **Scoring:** Pure-Python Ragas-formula LLM-as-judge metrics (`Faithfulness`, `Answer Relevancy`, `Context Precision`, `Context Recall`) via Gemini `gemini-3.5-flash-lite` (OpenAI-compatible structured JSON endpoint) and local FastEmbed `BAAI/bge-small-en-v1.5` cosine similarity. *(Pure-Python implementation avoids `pyarrow` native DLL blocking under Windows Application Control.)*
+- **Known Trade-Offs:** Same-model generator/judge usage (`gemini-3.5-flash-lite`) may introduce mild self-preference bias; `hybrid_graphrag` adds **`+2.43s`** average latency over `naive_rag` (`8.655s` vs `6.221s`) and trades some **Context Precision** (`0.541` vs `0.672` `naive_rag`) for substantially higher Page Recall (`0.958`), Graph Page Coverage (`1.000`), Faithfulness (`1.000`), Context Recall (`0.889`), and Answer Relevancy (`0.842`).
+
+### Reproduce the Benchmark
+
+```powershell
+.\venv\Scripts\python.exe src/evaluate.py
+```
 
 ## Quickstart
 

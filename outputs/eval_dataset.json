@@ -1,0 +1,179 @@
+[
+  {
+    "id": "Q01",
+    "category": "direct",
+    "question": "In the Chase Affiliate Agreement (Creditcards.com S-1 Exhibit 10.33), what are the three requirements for a credit card application to qualify as an Approved Account?",
+    "reference": "Under Section 4 of the Chase Affiliate Agreement, an Approved Account is any Chase credit card application that is: (i) submitted by a user who clicks on an e-mail, banner, or other advertising material from Affiliate's Website; (ii) approved by Chase; and (iii) reported as approved by Chase to Affiliate.",
+    "expected_doc": "CreditcardscomInc_20070810_S-1_EX-10.33_362297_EX-10.33_Affiliate Agreement.pdf",
+    "expected_pages": [4],
+    "reference_contexts": [
+      "an “Approved Account” means any Chase credit card application that is: (i) submitted by any user who clicks on an e-mail, banner or any other advertising material from Affiliate’s Website; (ii) is approved by Chase; and (iii) is reported as approved by Chase to Affiliate."
+    ],
+    "graph_evidence": []
+  },
+  {
+    "id": "Q02",
+    "category": "direct",
+    "question": "In the Cybergy Holdings Marketing Affiliate Agreement (10-Q Exhibit 10.27), who are the two parties and where is each incorporated?",
+    "reference": "The two parties are Birch First Global Investments Inc. (the Company), incorporated in the U.S. Virgin Islands, and Mount Knowledge Holdings Inc. (the Marketing Affiliate or MA), incorporated in the State of Nevada.",
+    "expected_doc": "CybergyHoldingsInc_20140520_10-Q_EX-10.27_8605784_EX-10.27_Affiliate Agreement.pdf",
+    "expected_pages": [2],
+    "reference_contexts": [
+      "BIRCH FIRST GLOBAL INVESTMENTS INC., a corporation incorporated in the U.S. Virgin Islands",
+      "MOUNT KNOWLEDGE HOLDINGS INC. and/or assigns, a corporation incorporated in the State of Nevada"
+    ],
+    "graph_evidence": []
+  },
+  {
+    "id": "Q03",
+    "category": "direct",
+    "question": "Under Section 8.1 of the Digital Cinema Destinations Affiliate Agreement with NCM (S-1 Exhibit 10.10), how long is the Initial Term?",
+    "reference": "The Initial Term is five (5) years from the Effective Date, after which the agreement may be extended on mutual agreement of the parties for a Renewal Term.",
+    "expected_doc": "DigitalCinemaDestinationsCorp_20111220_S-1_EX-10.10_7346719_EX-10.10_Affiliate Agreement.pdf",
+    "expected_pages": [20],
+    "reference_contexts": [
+      "the term of this Agreement shall begin on the Effective Date and shall continue for a period of five (5) years from the Effective Date (the “Initial Term”)"
+    ],
+    "graph_evidence": []
+  },
+  {
+    "id": "Q04",
+    "category": "direct",
+    "question": "In the Southern Star Energy Affiliate Agreement with element 5 (SB-2/A Exhibit 9), which country's law governs the agreement and where is the place of jurisdiction for all claims?",
+    "reference": "Under § 9(4), the law of the Federal Republic of Germany applies (even for foreign Software Publishers and Affiliates), and the place of jurisdiction for all claims is Cologne, Germany.",
+    "expected_doc": "SouthernStarEnergyInc_20051202_SB-2A_EX-9_801890_EX-9_Affiliate Agreement.pdf",
+    "expected_pages": [8],
+    "reference_contexts": [
+      "Even in case of agreements with foreign (non-German) Software Publishers and Affiliates, the law of the Federal Republic of Germany applies. The place of jurisdiction for all claims arising in connection with this business relationship is Cologne, Germany."
+    ],
+    "graph_evidence": []
+  },
+  {
+    "id": "Q05",
+    "category": "lexical",
+    "question": "In the Chase Affiliate Agreement (Creditcards.com S-1 Exhibit 10.33), what exact dollar cap applies to referral fees paid to sub-affiliates or other partners?",
+    "reference": "If Affiliate manages a sub-affiliate network, Affiliate may not pay sub-affiliates or other partners higher referral fees than the lowest tier of the public offer, which is $55.00.",
+    "expected_doc": "CreditcardscomInc_20070810_S-1_EX-10.33_362297_EX-10.33_Affiliate Agreement.pdf",
+    "expected_pages": [4],
+    "reference_contexts": [
+      "If Affiliate manages a sub-affiliate network, the Affiliate may not pay sub-affiliates or other partners higher referral fees than the lowest tier of the public offer ($55.00)."
+    ],
+    "graph_evidence": []
+  },
+  {
+    "id": "Q06",
+    "category": "lexical",
+    "question": "In Section 8.1 of the Digital Cinema Destinations Affiliate Agreement with NCM (S-1 Exhibit 10.10), what exact day-count notice window applies to extend the Initial Term, and how many days do the parties have to negotiate renewal?",
+    "reference": "If either party wishes to extend the Initial Term, it must provide notice not later than 180 days, nor sooner than 270 days, before the end of the Initial Term. The parties then engage in renewal discussions for 30 days.",
+    "expected_doc": "DigitalCinemaDestinationsCorp_20111220_S-1_EX-10.10_7346719_EX-10.10_Affiliate Agreement.pdf",
+    "expected_pages": [20],
+    "reference_contexts": [
+      "provide notice to the other not later than 180 days, nor sooner than 270 days, before the end of the Initial Term. The parties shall then engage in discussions regarding renewal for a period of 30 days."
+    ],
+    "graph_evidence": []
+  },
+  {
+    "id": "Q07",
+    "category": "lexical",
+    "question": "Under Section 3.5.2 and Section 3.5.3 of the Link Plus Corporation and Axiometric Affiliate Agreement (8-K Exhibit 10.1), what exact interest rate applies to payments over 30 days late, and after how many days overdue does a late payment become a material breach?",
+    "reference": "Payments not received within thirty (30) days after their due date bear interest at twelve percent (12.0%) per annum compounded monthly. Payments not received within sixty (60) days after their due date are considered a material breach.",
+    "expected_doc": "LinkPlusCorp_20050802_8-K_EX-10_3240252_EX-10_Affiliate Agreement.pdf",
+    "expected_pages": [4],
+    "reference_contexts": [
+      "Payments that are not received within thirty (30) days after their due date will bear interest at the rate of twelve percent (12.0%) per annum compounded monthly from the due date until such payment is received.",
+      "Payments not received within sixty (60) days after their due date will be considered a material breach of this Agreement"
+    ],
+    "graph_evidence": []
+  },
+  {
+    "id": "Q08",
+    "category": "multi_hop",
+    "question": "In the Chase Affiliate Agreement (Creditcards.com S-1 Exhibit 10.33), how does Chase's termination right for unsuitable sites relate to Section 5 termination, what must happen to links upon termination, and what happens to Commission payments for Approved Accounts?",
+    "reference": "Chase may terminate the Agreement if Affiliate's site is deemed unsuitable (such as manipulating keyword searches, framing, domain squatting, spamming, unauthorized telemarketing, or using Chase trademarks/words in a domain/URL). Under Section 5, either party may also terminate at any time with or without cause by written or e-mail notice. At termination, all links to Chase's Website must be removed immediately, while Affiliate continues to receive Commission payments for all Approved Accounts placed during the term.",
+    "expected_doc": "CreditcardscomInc_20070810_S-1_EX-10.33_362297_EX-10.33_Affiliate Agreement.pdf",
+    "expected_pages": [2, 4],
+    "reference_contexts": [
+      "Chase may also terminate this Agreement if your site is deemed unsuitable based on the criteria below:",
+      "Either Affiliate or Chase may terminate this Agreement at any time, with or without cause, by giving the other party written or e-mail notice of termination. At the time of termination, any links to Chase’s Website must be removed immediately. Affiliate will continue to receive Commission payments for all Approved Accounts placed during the term of this Agreement."
+    ],
+    "graph_evidence": [
+      "Chase Affiliate Agreement --HAS_CLAUSE--> Term of this Agreement and Termination",
+      "Term of this Agreement and Termination --REFERENCES--> Unsuitable Site Criteria",
+      "Chase Affiliate Agreement --HAS_CLAUSE--> Approved Account Definition"
+    ]
+  },
+  {
+    "id": "Q09",
+    "category": "multi_hop",
+    "question": "In the Cybergy Holdings Marketing Affiliate Agreement (10-Q Exhibit 10.27), how does automatic renewal interact with Paragraph 18 termination, and how much written notice is required to terminate at the end of a term or renewal term?",
+    "reference": "Under Section 1, the Agreement automatically renews for successive one (1) year periods unless terminated according to the cancellation or termination provisions in Paragraph 18. Under Section 18.1, either party may terminate at the expiration of the term or any renewal term upon thirty (30) days written notice to the other party.",
+    "expected_doc": "CybergyHoldingsInc_20140520_10-Q_EX-10.27_8605784_EX-10.27_Affiliate Agreement.pdf",
+    "expected_pages": [2, 10],
+    "reference_contexts": [
+      "shall be automatically renewed for successive one (1) year periods unless otherwise terminated according to the cancellation or termination provisions contained in paragraph 18 of this Agreement.",
+      "This Agreement may be terminated by either party at the expiration of its term or any renewal term upon thirty (30) days written notice to the other party."
+    ],
+    "graph_evidence": [
+      "Affiliate Agreement --RENEWAL_TERM--> Automatic Renewal",
+      "Automatic Renewal --REFERENCES--> Termination Clause",
+      "Termination Clause --REQUIRES_NOTICE--> Thirty Days Written Notice"
+    ]
+  },
+  {
+    "id": "Q10",
+    "category": "multi_hop",
+    "question": "In the Cybergy Holdings Marketing Affiliate Agreement (10-Q Exhibit 10.27), which breach and insolvency events allow immediate cancellation under Section 18.2, what material-return deadline follows under Section 18.3(b), and what injunctive remedy is available to the Company if MA breaches Section 18?",
+    "reference": "Under Section 18.2, either party may cancel for a material breach not remedied within ten (10) days after notice is received, bankruptcy/insolvency proceedings instituted by or against a party, assignment for the benefit of creditors, or appointment of a trustee/receiver. Following termination or cancellation, MA must return all full or partial copies of Technology materials within ten (10) days (Section 18.3(b)). If MA breaches or threatens to breach Section 18, Company is entitled to an injunction because money damages are deemed inadequate.",
+    "expected_doc": "CybergyHoldingsInc_20140520_10-Q_EX-10.27_8605784_EX-10.27_Affiliate Agreement.pdf",
+    "expected_pages": [10, 11],
+    "reference_contexts": [
+      "Material breach of any covenant, term, condition or other provisions of this Agreement, which breach is not remedied within ten (10) days after notice of such breach is received by the breaching party;",
+      "Bankruptcy, reorganization, arrangement or insolvency proceedings being instituted by or against a party;",
+      "MA shall return any and all full and/or partial copies of material related to the Technology, including demonstrations of the Technology, in MA’s possession or under its control to Company within ten (10) days following the termination or cancellation date of this Agreement;",
+      "Company will be entitled to an injunction against any such breach or threatened breach by MA."
+    ],
+    "graph_evidence": [
+      "Termination Clause --TERMINATED_FOR--> Material Breach",
+      "Termination Clause --TERMINATED_FOR--> Bankruptcy and Insolvency Proceedings",
+      "Company --EXEMPTS--> Right to Injunction"
+    ]
+  },
+  {
+    "id": "Q11",
+    "category": "multi_hop",
+    "question": "In the Link Plus Corporation and Axiometric Affiliate Agreement (8-K Exhibit 10.1), how do the office-space license termination notice periods differ between LKPL (Section 2.3) and Axiometric (Section 2.6)?",
+    "reference": "Under Section 2.3, if LKPL needs space used by Axiometric, expands its facilities, and Axiometric declines to rent space under a separate commercial rental agreement, LKPL may terminate Axiometric's license upon 60 days notice. Under Section 2.6, Axiometric may terminate its license and move out at any time upon two weeks notice.",
+    "expected_doc": "LinkPlusCorp_20050802_8-K_EX-10_3240252_EX-10_Affiliate Agreement.pdf",
+    "expected_pages": [1, 2],
+    "reference_contexts": [
+      "If Axiometric does not then wish to rent office space from LKPL, then LKPL may terminate Axiometric's license to use work space in LKPL's facility upon 60 days notice.",
+      "Axiometric will have the right to terminate the license to use the office space and to move out of the office space at any time upon two weeks notice."
+    ],
+    "graph_evidence": [
+      "Affiliate Agreement --HAS_CLAUSE--> Section 2.3 Space Requirements and Termination",
+      "Section 2.3 Space Requirements and Termination --APPLIES_TO--> Link Plus Corporation",
+      "Affiliate Agreement --HAS_CLAUSE--> Section 2.6 License Termination by Axiometric",
+      "Section 2.6 License Termination by Axiometric --APPLIES_TO--> Axiometric, LLC"
+    ]
+  },
+  {
+    "id": "Q12",
+    "category": "multi_hop",
+    "question": "In the Southern Star Energy Affiliate Agreement with element 5 (SB-2/A Exhibit 9), how do § 7 cancellation, § 8(3) final payment retention, and the Advertising Cost Compensation provision interact when the agreement ends, and how does § 9(1) Force Majeure affect breach and liability?",
+    "reference": "Under § 7, the agreement runs for an unlimited period and either party may cancel at any time with or without a reason via written notice or Control Panel settings. Under § 8(3), element 5 may retain final payment for at least 30 days after the end of the respective quarter. Affiliate is only eligible for Advertising Cost Compensation on sales during the term, and fees earned up to termination remain payable only if the related orders are not cancelled or returned (otherwise element 5 may offset or invoice previously paid amounts). Under § 9(1), if a party cannot fulfill its obligations due to force majeure, it must promptly inform the other party and work to resume normal operations, and it is not deemed in breach of contract or liable.",
+    "expected_doc": "SouthernStarEnergyInc_20051202_SB-2A_EX-9_801890_EX-9_Affiliate Agreement.pdf",
+    "expected_pages": [7, 8],
+    "reference_contexts": [
+      "Either party may cancel this Agreement at any time, with or without supplying a reason, through written notification or by making suitable settings in the respective Control Panel.",
+      "element 5 is authorized to retain final payment for a reasonable time, minimum for 30 days after the end of the respective quarter, to ensure that the correct amount is paid.",
+      "Affiliate is only eligible to earn the Advertising Cost Compensation on sales of Software Publishers Products occurring during the term of this Agreement and fees earned up to the date termination will remain payable only if the related orders are not cancelled or returned.",
+      "In such case, the affected party shall not be deemed to be in breach of contract and cannot be held liable."
+    ],
+    "graph_evidence": [
+      "Affiliate Agreement --HAS_CLAUSE--> Agreement Period / Cancellation",
+      "Agreement Period / Cancellation --REFERENCES--> Advertising Cost Compensation",
+      "Affiliate Agreement --HAS_CLAUSE--> Force Majeure",
+      "Force Majeure --REFERENCES--> Force Majeure"
+    ]
+  }
+]
