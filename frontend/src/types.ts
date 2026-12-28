@@ -24,6 +24,24 @@ export interface DocumentItem {
   doc_name: string
   size_kb: number
   chunk_count: number
+  is_uploaded?: boolean
+}
+
+export interface UploadResponse {
+  doc_name: string
+  size_kb: number
+  pages: number
+  chunk_count: number
+  graph_nodes_added: number
+  graph_edges_added: number
+  graph_error: string | null
+}
+
+export interface DeleteDocumentResponse {
+  deleted: string
+  qdrant_deleted: number
+  graph_edges_deleted: number
+  graph_nodes_deleted: number
 }
 
 export interface SourceChunk {

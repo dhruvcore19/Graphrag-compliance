@@ -1,9 +1,11 @@
 import type {
   AskRequest,
   AskResponse,
+  DeleteDocumentResponse,
   DocumentItem,
   GraphResponse,
   HealthResponse,
+  UploadResponse,
 } from './types'
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -46,6 +48,26 @@ export function askQuestion(payload: AskRequest): Promise<AskResponse> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   })
+}
+
+export function uploadContract(
+  file: File,
+  extractGraph = false,
+): Promise<UploadResponse> {
+  const formData = new FormData()
+  formData.append('file', file)
+  formData.append('extract_graph', String(extractGraph))
+  return requestJson<UploadResponse>('/api/upload', {
+    method: 'POST',
+    body: formData,
+  })
+}
+
+export function deleteDocument(docName: string): Promise<DeleteDocumentResponse> {
+  return requestJson<DeleteDocumentResponse>(
+    `/api/documents/${encodeURIComponent(docName)}`,
+    { method: 'DELETE' },
+  )
 }
 
 export function buildPdfUrl(docName: string, pageNumber?: number): string {

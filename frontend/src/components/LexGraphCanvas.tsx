@@ -231,9 +231,16 @@ export function LexGraphCanvas({
   }, [mode])
 
   useEffect(() => {
+    if (mode === '2d' && fg2dRef.current) {
+      const charge = fg2dRef.current.d3Force('charge') as { strength?: (s: number) => void } | undefined
+      if (charge?.strength) charge.strength(-175)
+      const link = fg2dRef.current.d3Force('link') as { distance?: (d: number) => void } | undefined
+      if (link?.distance) link.distance(76)
+      fg2dRef.current.d3ReheatSimulation()
+    }
     const timer = window.setTimeout(() => {
-      if (mode === '2d') fg2dRef.current?.zoomToFit(450, 44)
-      else fg3dRef.current?.zoomToFit(450, 44)
+      if (mode === '2d') fg2dRef.current?.zoomToFit(450, 48)
+      else fg3dRef.current?.zoomToFit(450, 48)
     }, 550)
     return () => window.clearTimeout(timer)
   }, [mode, graphData.nodes.length])
@@ -496,8 +503,16 @@ export function LexGraphCanvas({
                   ctx.textAlign = 'center'
                   ctx.textBaseline = 'top'
                   const label = node.name.length > 24 ? `${node.name.slice(0, 22)}…` : node.name
+                  const tw = ctx.measureText(label).width
+                  const padX = fontSize * 0.42
+                  const padY = fontSize * 0.22
+                  const ly = y + r + 3
+                  ctx.fillStyle = isSelected ? 'rgba(255, 238, 218, 0.95)' : 'rgba(250, 248, 244, 0.92)'
+                  ctx.beginPath()
+                  ctx.roundRect(x - tw / 2 - padX, ly - padY, tw + padX * 2, fontSize + padY * 2, fontSize * 0.4)
+                  ctx.fill()
                   ctx.fillStyle = meta.text
-                  ctx.fillText(label, x, y + r + 3)
+                  ctx.fillText(label, x, ly)
                 }
                 ctx.restore()
               }}

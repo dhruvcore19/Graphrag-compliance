@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import {
   askQuestion,
+  deleteDocument,
   fetchDocuments,
   fetchGraph,
   fetchHealth,
@@ -27,6 +28,7 @@ import { LexGraphCanvas } from './components/LexGraphCanvas'
 import { LexGraphConstellation } from './components/LexGraphConstellation'
 import { LexGraphPdfModal } from './components/LexGraphPdfModal'
 import { TiltCard } from './components/TiltCard'
+import { UploadContractCard } from './components/UploadContractCard'
 import { loadActivity, saveActivity } from './lib/storage'
 import type {
   ActivityEntry,
@@ -83,6 +85,10 @@ export default function App() {
   const [healthError, setHealthError] = useState<string | null>(null)
   const [documents, setDocuments] = useState<DocumentItem[]>([])
   const [graph, setGraph] = useState<GraphResponse | null>(null)
+  const [corpusGraphCounts, setCorpusGraphCounts] = useState<{ nodes: number; edges: number }>({
+    nodes: 0,
+    edges: 0,
+  })
   const [graphDocFilter, setGraphDocFilter] = useState<string | null>(null)
   const [graphLoading, setGraphLoading] = useState(false)
   const [graphMode, setGraphMode] = useState<GraphRenderMode>('2d')
@@ -90,8 +96,10 @@ export default function App() {
   const [question, setQuestion] = useState('')
   const [selectedDoc, setSelectedDoc] = useState<string | null>(null)
   const [useGraph, setUseGraph] = useState(true)
-  const [topK, setTopK] = useState(4)
+  const [topK, setTopK] = useState(6)
   const [retrievalOpen, setRetrievalOpen] = useState(false)
+  const [confirmDeleteDoc, setConfirmDeleteDoc] = useState<string | null>(null)
+  const [deletingDoc, setDeletingDoc] = useState<string | null>(null)
 
   const [loading, setLoading] = useState(false)
   const [loadingStage, setLoadingStage] = useState(0)
@@ -142,6 +150,9 @@ export default function App() {
     fetchDocuments()
       .then(setDocuments)
       .catch((err: Error) => showToast('err', `Documents unavailable: ${err.message}`))
+    fetchGraph(null, 500)
+      .then((g) => setCorpusGraphCounts({ nodes: g.nodes.length, edges: g.edges.length }))
+      .catch(() => undefined)
   }, [refreshHealth, showToast])
 
   useEffect(() => {
@@ -263,6 +274,42 @@ export default function App() {
       showToast('err', msg)
     } finally {
       setLoading(false)
+    }
+  }
+
+  const refreshCorpusData = useCallback(async () => {
+    await Promise.all([
+      refreshHealth(),
+      fetchDocuments()
+        .then(setDocuments)
+        .catch((err: Error) => showToast('err', `Documents unavailable: ${err.message}`)),
+      fetchGraph(null, 500)
+        .then((g) => setCorpusGraphCounts({ nodes: g.nodes.length, edges: g.edges.length }))
+        .catch(() => undefined),
+      fetchGraph(graphDocFilter, 150)
+        .then(setGraph)
+        .catch((err: Error) => showToast('err', `Graph unavailable: ${err.message}`)),
+    ])
+  }, [refreshHealth, graphDocFilter, showToast])
+
+  const handleDeleteContract = async (docName: string) => {
+    if (deletingDoc) return
+    setDeletingDoc(docName)
+    try {
+      const res = await deleteDocument(docName)
+      setConfirmDeleteDoc(null)
+      if (selectedDoc === docName) setSelectedDoc(null)
+      if (graphDocFilter === docName) setGraphDocFilter(null)
+      if (pdfCitation?.doc_name === docName) setPdfCitation(null)
+      await refreshCorpusData()
+      showToast(
+        'ok',
+        `Deleted ${shortDocName(res.deleted)} · removed ${res.qdrant_deleted} chunks`,
+      )
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : 'Delete failed.')
+    } finally {
+      setDeletingDoc(null)
     }
   }
 
@@ -618,8 +665,8 @@ export default function App() {
             <div className="hidden lg:col-span-6 lg:block">
               <LexGraphConstellation
                 docCount={documents.length}
-                nodeCount={graph?.nodes.length ?? 0}
-                edgeCount={graph?.edges.length ?? 0}
+                nodeCount={corpusGraphCounts.nodes}
+                edgeCount={corpusGraphCounts.edges}
                 chunkCount={totalChunks}
               />
             </div>
@@ -639,7 +686,7 @@ export default function App() {
             </div>
             <div className="flex flex-col gap-1 py-2 md:px-6">
               <span className="font-tech text-[44px] leading-none font-normal text-[#8A6420]">
-                {graph?.nodes.length ?? '—'}
+                {corpusGraphCounts.nodes || '—'}
               </span>
               <span className="text-xs font-medium text-[#4F586B]">
                 Knowledge graph nodes
@@ -647,7 +694,7 @@ export default function App() {
             </div>
             <div className="flex flex-col gap-1 py-2 md:px-6">
               <span className="font-tech text-[44px] leading-none font-normal text-[#1F6FEB]">
-                {graph?.edges.length ?? '—'}
+                {corpusGraphCounts.edges || '—'}
               </span>
               <span className="text-xs font-medium text-[#4F586B]">
                 Verified relationships
@@ -680,7 +727,10 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => scrollTo('knowledge-graph')}
+              onClick={() => {
+                setGraphDocFilter(activeResponse?.doc_filter ?? selectedDoc ?? null)
+                scrollTo('knowledge-graph')
+              }}
               className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#D8D2C5] bg-white px-4 py-2 text-sm font-medium text-[#141A2B] transition hover:border-[#B8893B]"
             >
               <GitBranch className="h-4 w-4 text-[#8A6420]" />
@@ -908,16 +958,23 @@ export default function App() {
                 style={{ transform: `rotate(${DOC_TILTS[idx % DOC_TILTS.length]}deg)` }}
                 className="flex flex-col justify-between gap-4 rounded-[20px] border border-[#E8E4DA] bg-white p-6 paper-shadow"
               >
-                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
                   <span
                     className={`flex h-10 w-10 items-center justify-center rounded-xl ${DOC_BADGE_STYLES[idx % DOC_BADGE_STYLES.length]}`}
                   >
                     <FileText className="h-5 w-5" />
                   </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E6F7F1] px-2.5 py-1 text-[11px] font-semibold text-[#003828]">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#0F8F6B]" />
-                    Indexed
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {doc.is_uploaded && (
+                      <span className="inline-flex items-center rounded-full bg-[#FFEEDA] px-2.5 py-1 text-[11px] font-semibold text-[#432C00]">
+                        Uploaded
+                      </span>
+                    )}
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E6F7F1] px-2.5 py-1 text-[11px] font-semibold text-[#003828]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#0F8F6B]" />
+                      Indexed
+                    </span>
+                  </div>
                 </div>
 
                 <div>
@@ -934,28 +991,87 @@ export default function App() {
                   <span>PDF · {formatFileSize(doc.size_kb)}</span>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setPdfCitation({ doc_name: doc.doc_name, page_number: 1 })}
-                    className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#D8D2C5] bg-[#F7F5F0] px-3 py-1.5 text-xs font-medium text-[#141A2B] transition hover:border-[#B8893B] hover:bg-[#FFEEDA]"
-                  >
-                    <ExternalLink className="h-3 w-3" />
-                    Inspect PDF
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setGraphDocFilter(doc.doc_name)
-                      scrollTo('knowledge-graph')
-                    }}
-                    className="inline-flex cursor-pointer items-center justify-center rounded-full border border-[#E8E4DA] bg-white px-3 py-1.5 text-xs font-medium text-[#1F6FEB] transition hover:border-[#1F6FEB]"
-                  >
-                    Graph
-                  </button>
-                </div>
+                {doc.is_uploaded && confirmDeleteDoc === doc.doc_name ? (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={deletingDoc === doc.doc_name}
+                      onClick={() => void handleDeleteContract(doc.doc_name)}
+                      className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-full bg-[#BA1A1A] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-[#991515] disabled:opacity-50"
+                    >
+                      {deletingDoc === doc.doc_name ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-3 w-3" />
+                      )}
+                      Confirm Delete
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteDoc(null)}
+                      className="inline-flex cursor-pointer items-center justify-center rounded-full border border-[#D8D2C5] bg-white px-3 py-1.5 text-xs font-medium text-[#4F586B] hover:border-[#141A2B]"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPdfCitation({ doc_name: doc.doc_name, page_number: 1 })}
+                      className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#D8D2C5] bg-[#F7F5F0] px-3 py-1.5 text-xs font-medium text-[#141A2B] transition hover:border-[#B8893B] hover:bg-[#FFEEDA]"
+                    >
+                      <ExternalLink className="h-3 w-3" />
+                      Inspect PDF
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGraphDocFilter(doc.doc_name)
+                        scrollTo('knowledge-graph')
+                      }}
+                      className="inline-flex cursor-pointer items-center justify-center rounded-full border border-[#E8E4DA] bg-white px-3 py-1.5 text-xs font-medium text-[#1F6FEB] transition hover:border-[#1F6FEB]"
+                    >
+                      Graph
+                    </button>
+                    {doc.is_uploaded && (
+                      <button
+                        type="button"
+                        aria-label={`Delete ${doc.doc_name}`}
+                        title="Delete uploaded contract"
+                        onClick={() => setConfirmDeleteDoc(doc.doc_name)}
+                        className="inline-flex cursor-pointer items-center justify-center rounded-full border border-[#E8E4DA] bg-white p-1.5 text-[#6F7787] transition hover:border-[#BA1A1A] hover:text-[#BA1A1A]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                )}
               </TiltCard>
             ))}
+
+            <UploadContractCard
+              onUploaded={(res) => {
+                void refreshCorpusData()
+                showToast(
+                  'ok',
+                  `Uploaded ${shortDocName(res.doc_name)} · ${res.chunk_count} chunks indexed`,
+                )
+              }}
+              onInspectPdf={(docName) =>
+                setPdfCitation({ doc_name: docName, page_number: 1 })
+              }
+              onAskAboutDoc={(docName) => {
+                setSelectedDoc(docName)
+                setQuestion(`Summarize the key obligations and termination terms in ${shortDocName(docName)}.`)
+                window.scrollTo({ top: 0, behavior: 'smooth' })
+                window.setTimeout(() => searchInputRef.current?.focus(), 220)
+              }}
+              onViewGraph={(docName) => {
+                setGraphDocFilter(docName)
+                scrollTo('knowledge-graph')
+              }}
+            />
           </div>
         </section>
 
