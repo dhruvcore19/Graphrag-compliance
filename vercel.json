@@ -3,13 +3,21 @@
     "backend": {
       "framework": "fastapi",
       "root": ".",
-      "entrypoint": "src.api:app",
-      "routePrefix": "/api"
+      "entrypoint": "src.api:app"
     },
     "frontend": {
       "framework": "vite",
-      "root": "frontend",
-      "routePrefix": "/"
+      "root": "frontend"
     }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": { "service": "backend" }
+    },
+    {
+      "source": "/(.*)",
+      "destination": { "service": "frontend" }
+    }
+  ]
 }
