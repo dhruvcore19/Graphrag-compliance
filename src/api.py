@@ -1,5 +1,6 @@
 import asyncio
 import gzip
+import inspect
 import json
 import os
 import re
@@ -86,6 +87,8 @@ _EMBEDDERS: tuple[object, object] | None = None
 _EMBEDDERS_LOCK = threading.Lock()
 _RERANKER = None
 _RERANKER_LOCK = threading.Lock()
+_RERANKER_FAILURE_AT: float | None = None
+_RERANKER_RETRY_SECONDS = 60.0
 _GEMINI_CLIENT = None
 _GEMINI_LOCK = threading.Lock()
 _ERRORS: dict[str, str] = {}
@@ -113,6 +116,48 @@ def _record_error(component: str, exc: Exception) -> None:
         _ERRORS[key] = message
 
 
+def _safe_exception_message(exc: Exception) -> str:
+    message = " ".join(str(exc).split())
+    for name in (
+        "GEMINI_API_KEY",
+        "GOOGLE_API_KEY",
+        "NEO4J_URI",
+        "NEO4J_USERNAME",
+        "NEO4J_PASSWORD",
+        "QDRANT_URL",
+        "QDRANT_API_KEY",
+        "HF_TOKEN",
+        "HF_ACCESS_TOKEN",
+        "HUGGINGFACE_HUB_TOKEN",
+    ):
+        secret = _env(name)
+        if len(secret) >= 2:
+            message = message.replace(secret, "[redacted]")
+    message = re.sub(
+        r"(?i)([a-z][a-z0-9+.-]*://)[^\s/@]+:[^\s/@]+@",
+        r"\1[redacted]@",
+        message,
+    )
+    message = re.sub(
+        r"(?i)([?&](?:token|api[_-]?key|password|secret|signature)=)[^&\s]+",
+        r"\1[redacted]",
+        message,
+    )
+    message = re.sub(
+        r"(?i)\b(authorization|token|api[_ -]?key|password|secret)\b\s*[:=]\s*[^\s,;]+",
+        r"\1=[redacted]",
+        message,
+    )
+    return message[:160] or "No additional error details."
+
+
+def _record_reranker_error(exc: Exception) -> None:
+    error = f"{_exception_type(exc)}: {_safe_exception_message(exc)}"
+    with _ERRORS_LOCK:
+        _ERRORS["reranker"] = error
+    print(f"Reranker unavailable ({error}).", flush=True)
+
+
 def _clear_error(component: str) -> None:
     with _ERRORS_LOCK:
         _ERRORS.pop(f"{component}_error", None)
@@ -121,6 +166,34 @@ def _clear_error(component: str) -> None:
 def _errors_snapshot() -> dict[str, str]:
     with _ERRORS_LOCK:
         return dict(_ERRORS)
+
+
+def _ensure_vercel_fastembed_caches() -> None:
+    cache_dir = Path("/tmp/fastembed_cache")
+    hf_home = Path("/tmp/huggingface")
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    hf_home.mkdir(parents=True, exist_ok=True)
+    os.environ["FASTEMBED_CACHE_PATH"] = str(cache_dir)
+    os.environ["HF_HOME"] = str(hf_home)
+
+
+def _fastembed_loader_kwargs(loader) -> dict[str, str]:
+    if not IS_VERCEL:
+        return {}
+    _ensure_vercel_fastembed_caches()
+    parameters = inspect.signature(loader).parameters
+    kwargs: dict[str, str] = {}
+    if "cache_dir" in parameters:
+        kwargs["cache_dir"] = "/tmp/fastembed_cache"
+
+    token = _env("HF_TOKEN")
+    if token:
+        os.environ["HF_TOKEN"] = token
+        for name in ("token", "hf_token", "hf_hub_token"):
+            if name in parameters:
+                kwargs[name] = token
+                break
+    return kwargs
 
 
 def _safe_traceback(exc: Exception) -> str:
@@ -289,12 +362,20 @@ def _get_embedders():
         if _EMBEDDERS is not None:
             return _EMBEDDERS
         try:
+            if IS_VERCEL:
+                _ensure_vercel_fastembed_caches()
             with _FASTEMBED_IMPORT_LOCK:
                 from fastembed import SparseTextEmbedding, TextEmbedding
 
             _EMBEDDERS = (
-                TextEmbedding(model_name=DENSE_MODEL),
-                SparseTextEmbedding(model_name=SPARSE_MODEL),
+                TextEmbedding(
+                    model_name=DENSE_MODEL,
+                    **_fastembed_loader_kwargs(TextEmbedding),
+                ),
+                SparseTextEmbedding(
+                    model_name=SPARSE_MODEL,
+                    **_fastembed_loader_kwargs(SparseTextEmbedding),
+                ),
             )
             _clear_error("embedder")
             return _EMBEDDERS
@@ -307,23 +388,34 @@ def _get_embedders():
 
 
 def _get_reranker():
-    global _RERANKER
+    global _RERANKER, _RERANKER_FAILURE_AT
     with _RERANKER_LOCK:
         if _RERANKER is not None:
             return _RERANKER
+        if (
+            _RERANKER_FAILURE_AT is not None
+            and time.monotonic() - _RERANKER_FAILURE_AT < _RERANKER_RETRY_SECONDS
+        ):
+            return None
         try:
+            if IS_VERCEL:
+                _ensure_vercel_fastembed_caches()
             with _FASTEMBED_IMPORT_LOCK:
                 from fastembed.rerank.cross_encoder import TextCrossEncoder
 
-            _RERANKER = TextCrossEncoder(model_name=RERANK_MODEL)
+            _RERANKER = TextCrossEncoder(
+                model_name=RERANK_MODEL,
+                **_fastembed_loader_kwargs(TextCrossEncoder),
+            )
+            _RERANKER_FAILURE_AT = None
+            with _ERRORS_LOCK:
+                _ERRORS.pop("reranker", None)
             _clear_error("embedder")
             return _RERANKER
         except Exception as exc:
-            _record_error("embedder", exc)
-            raise HTTPException(
-                status_code=503,
-                detail="The reranking model is unavailable. Please try again later.",
-            ) from None
+            _RERANKER_FAILURE_AT = time.monotonic()
+            _record_reranker_error(exc)
+            return None
 
 
 def _gemini_key() -> str:
@@ -456,6 +548,7 @@ class AskResponse(BaseModel):
     model: str
     used_graph: bool
     doc_filter: str | None
+    reranked: bool
     keywords: list[str]
     latency_ms: int
     sources: list[SourceChunk]
@@ -669,9 +762,8 @@ def retrieve_and_rerank(
     doc_filter: str | None = None,
     candidate_k: int = 15,
     top_k: int = 6,
-) -> list[dict]:
+) -> tuple[list[dict], bool]:
     dense_model, sparse_model = _get_embedders()
-    reranker = _get_reranker()
     qdrant = _get_qdrant_client()
     prefetch_filter = None
     if doc_filter:
@@ -726,9 +818,22 @@ def retrieve_and_rerank(
             )
 
         if not candidates:
-            return []
+            return [], False
 
+    try:
+        reranker = _get_reranker()
+        if reranker is None:
+            return _rrf_fallback(candidates, top_k), False
         scores = list(reranker.rerank(question, [c["text"] for c in candidates]))
+        if len(scores) != len(candidates):
+            raise RuntimeError("Cross-encoder returned an unexpected number of scores.")
+    except Exception as exc:
+        global _RERANKER, _RERANKER_FAILURE_AT
+        with _RERANKER_LOCK:
+            _RERANKER = None
+            _RERANKER_FAILURE_AT = time.monotonic()
+        _record_reranker_error(exc)
+        return _rrf_fallback(candidates, top_k), False
 
     for cand, score in zip(candidates, scores):
         cand["rerank_score"] = float(score)
@@ -742,6 +847,14 @@ def retrieve_and_rerank(
     top_chunks = candidates[:top_k]
     for rank, item in enumerate(top_chunks, start=1):
         item["rank"] = rank
+    return top_chunks, True
+
+
+def _rrf_fallback(candidates: list[dict], top_k: int) -> list[dict]:
+    top_chunks = candidates[:top_k]
+    for rank, item in enumerate(top_chunks, start=1):
+        item["rank"] = rank
+        item["rerank_score"] = 0.0
     return top_chunks
 
 
@@ -1602,7 +1715,11 @@ def ask(req: AskRequest):
     keywords = extract_keywords(question)
 
     try:
-        chunks = retrieve_and_rerank(question, doc_filter=doc_filter, top_k=req.top_k)
+        chunks, reranked = retrieve_and_rerank(
+            question,
+            doc_filter=doc_filter,
+            top_k=req.top_k,
+        )
     except HTTPException:
         raise
     except Exception as exc:
@@ -1618,6 +1735,7 @@ def ask(req: AskRequest):
             model=app.state.model_name,
             used_graph=req.use_graph,
             doc_filter=doc_filter,
+            reranked=reranked,
             keywords=keywords,
             latency_ms=int((time.perf_counter() - t0) * 1000),
             sources=[],
@@ -1708,6 +1826,7 @@ def ask(req: AskRequest):
         model=app.state.model_name,
         used_graph=req.use_graph,
         doc_filter=doc_filter,
+        reranked=reranked,
         keywords=keywords,
         latency_ms=int((time.perf_counter() - t0) * 1000),
         sources=[SourceChunk(**ch) for ch in chunks],
