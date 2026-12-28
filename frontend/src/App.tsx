@@ -120,6 +120,7 @@ export default function App() {
 
   const searchInputRef = useRef<HTMLInputElement | null>(null)
   const retrievalRef = useRef<HTMLDivElement | null>(null)
+  const graphRequestIdRef = useRef(0)
 
   const showToast = useCallback((tone: 'ok' | 'err', text: string) => {
     setToast({ tone, text })
@@ -156,11 +157,23 @@ export default function App() {
   }, [refreshHealth, showToast])
 
   useEffect(() => {
+    const requestId = ++graphRequestIdRef.current
     setGraphLoading(true)
     fetchGraph(graphDocFilter, 150)
-      .then(setGraph)
-      .catch((err: Error) => showToast('err', `Graph unavailable: ${err.message}`))
-      .finally(() => setGraphLoading(false))
+      .then((nextGraph) => {
+        if (graphRequestIdRef.current === requestId) setGraph(nextGraph)
+      })
+      .catch((err: Error) => {
+        if (graphRequestIdRef.current === requestId) {
+          showToast('err', `Graph unavailable: ${err.message}`)
+        }
+      })
+      .finally(() => {
+        if (graphRequestIdRef.current === requestId) setGraphLoading(false)
+      })
+    return () => {
+      if (graphRequestIdRef.current === requestId) graphRequestIdRef.current += 1
+    }
   }, [graphDocFilter, showToast])
 
   // Loading stage ticker
@@ -278,6 +291,17 @@ export default function App() {
   }
 
   const refreshCorpusData = useCallback(async () => {
+    const requestId = ++graphRequestIdRef.current
+    const filteredGraphRequest = fetchGraph(graphDocFilter, 150)
+      .then((nextGraph) => {
+        if (graphRequestIdRef.current === requestId) setGraph(nextGraph)
+      })
+      .catch((err: Error) => {
+        if (graphRequestIdRef.current === requestId) {
+          showToast('err', `Graph unavailable: ${err.message}`)
+        }
+      })
+
     await Promise.all([
       refreshHealth(),
       fetchDocuments()
@@ -286,9 +310,7 @@ export default function App() {
       fetchGraph(null, 500)
         .then((g) => setCorpusGraphCounts({ nodes: g.nodes.length, edges: g.edges.length }))
         .catch(() => undefined),
-      fetchGraph(graphDocFilter, 150)
-        .then(setGraph)
-        .catch((err: Error) => showToast('err', `Graph unavailable: ${err.message}`)),
+      filteredGraphRequest,
     ])
   }, [refreshHealth, graphDocFilter, showToast])
 
@@ -304,7 +326,9 @@ export default function App() {
       await refreshCorpusData()
       showToast(
         'ok',
-        `Deleted ${shortDocName(res.deleted)} · removed ${res.qdrant_deleted} chunks`,
+        res.graph_cleanup_note
+          ? `Deleted ${shortDocName(res.deleted)} · removed ${res.qdrant_deleted} chunks. ${res.graph_cleanup_note}`
+          : `Deleted ${shortDocName(res.deleted)} · removed ${res.qdrant_deleted} chunks`,
       )
     } catch (err) {
       showToast('err', err instanceof Error ? err.message : 'Delete failed.')

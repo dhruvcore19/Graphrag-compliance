@@ -20,6 +20,11 @@ export interface HealthResponse {
   gemini_configured: boolean
   model: string
   upload_enabled?: boolean
+  seed_exists?: boolean
+  kg_fallback_exists?: boolean
+  data_pdfs_count?: number
+  python_version?: string
+  errors?: Record<string, string>
 }
 
 export interface DocumentItem {
@@ -44,6 +49,7 @@ export interface DeleteDocumentResponse {
   qdrant_deleted: number
   graph_edges_deleted: number
   graph_nodes_deleted: number
+  graph_cleanup_note?: string
 }
 
 export interface SourceChunk {
@@ -106,6 +112,7 @@ export interface AskResponse {
   answer: string
   model: string
   used_graph: boolean
+  reranked?: boolean
   doc_filter: string | null
   keywords: string[]
   latency_ms: number

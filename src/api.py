@@ -83,6 +83,9 @@ _QDRANT_MODE: str | None = None
 _QDRANT_LOCK = threading.Lock()
 _NEO4J_DRIVER = None
 _NEO4J_LOCK = threading.Lock()
+_NEO4J_HEALTH_LOCK = threading.Lock()
+_NEO4J_HEALTH_CACHE: tuple[float, bool, str | None] | None = None
+_NEO4J_HEALTH_CACHE_SECONDS = 30.0
 _EMBEDDERS: tuple[object, object] | None = None
 _EMBEDDERS_LOCK = threading.Lock()
 _RERANKER = None
@@ -94,6 +97,7 @@ _GEMINI_LOCK = threading.Lock()
 _ERRORS: dict[str, str] = {}
 _ERRORS_LOCK = threading.Lock()
 _REQUEST_LOCK = threading.Lock()
+_MUTATION_LOCK = threading.Lock()
 
 
 def _new_qdrant_client(*args, **kwargs) -> QdrantClient:
@@ -161,6 +165,12 @@ def _record_reranker_error(exc: Exception) -> None:
 def _clear_error(component: str) -> None:
     with _ERRORS_LOCK:
         _ERRORS.pop(f"{component}_error", None)
+
+
+def _neo4j_query(query: str):
+    from neo4j import Query
+
+    return Query(query, timeout=5.0)
 
 
 def _errors_snapshot() -> dict[str, str]:
@@ -346,6 +356,8 @@ def _get_neo4j_driver():
                 _env("NEO4J_URI"),
                 auth=(_env("NEO4J_USERNAME"), _env("NEO4J_PASSWORD")),
                 connection_timeout=5.0,
+                connection_acquisition_timeout=5.0,
+                max_transaction_retry_time=5.0,
                 max_connection_lifetime=300,
             )
             _NEO4J_DRIVER = driver
@@ -354,6 +366,34 @@ def _get_neo4j_driver():
         except Exception as exc:
             _record_error("neo4j", exc)
             return None
+
+
+def _neo4j_health_status() -> tuple[bool, str | None]:
+    global _NEO4J_HEALTH_CACHE
+    with _NEO4J_HEALTH_LOCK:
+        now = time.monotonic()
+        if (
+            _NEO4J_HEALTH_CACHE is not None
+            and now - _NEO4J_HEALTH_CACHE[0] < _NEO4J_HEALTH_CACHE_SECONDS
+        ):
+            return _NEO4J_HEALTH_CACHE[1], _NEO4J_HEALTH_CACHE[2]
+
+        connected = False
+        error = None
+        driver = _get_neo4j_driver()
+        if driver is not None:
+            try:
+                driver.verify_connectivity()
+                connected = True
+                _clear_error("neo4j")
+            except Exception as exc:
+                _record_error("neo4j", exc)
+                error = _errors_snapshot().get("neo4j_error")
+        else:
+            error = _errors_snapshot().get("neo4j_error")
+
+        _NEO4J_HEALTH_CACHE = (time.monotonic(), connected, error)
+        return connected, error
 
 
 def _get_embedders():
@@ -683,7 +723,7 @@ async def lifespan(_app: FastAPI):
                 )
         yield
     finally:
-        global _QDRANT_CLIENT, _QDRANT_MODE, _NEO4J_DRIVER
+        global _QDRANT_CLIENT, _QDRANT_MODE, _NEO4J_DRIVER, _NEO4J_HEALTH_CACHE
         with _QDRANT_LOCK:
             if _QDRANT_CLIENT is not None:
                 try:
@@ -707,6 +747,8 @@ async def lifespan(_app: FastAPI):
                     )
                 finally:
                     _NEO4J_DRIVER = None
+        with _NEO4J_HEALTH_LOCK:
+            _NEO4J_HEALTH_CACHE = None
 
 
 app = FastAPI(
@@ -921,7 +963,7 @@ def fetch_graph_facts(
     try:
         with driver.session(database=_env("NEO4J_DATABASE") or None) as session:
             result = session.run(
-                cypher,
+                _neo4j_query(cypher),
                 doc_filter=doc_filter,
                 doc_pages=doc_pages,
                 keywords=keywords,
@@ -948,15 +990,10 @@ def health():
         _clear_error("qdrant")
     except Exception as exc:
         _record_error("qdrant", exc)
-    neo4j_ok = False
-    driver = _get_neo4j_driver()
-    if driver is not None:
-        try:
-            driver.verify_connectivity()
-            neo4j_ok = True
-            _clear_error("neo4j")
-        except Exception as exc:
-            _record_error("neo4j", exc)
+    neo4j_ok, neo4j_error = _neo4j_health_status()
+    errors = _errors_snapshot()
+    if neo4j_error:
+        errors["neo4j_error"] = neo4j_error
 
     return {
         "status": "ok" if qdrant_ok else "degraded",
@@ -971,12 +1008,13 @@ def health():
         "kg_fallback_exists": KG_FALLBACK_PATH.is_file(),
         "data_pdfs_count": sum(1 for _ in DATA_DIR.glob("*.pdf")),
         "python_version": ".".join(map(str, sys.version_info[:3])),
-        "errors": _errors_snapshot(),
+        "errors": errors,
     }
 
 
 @app.get("/api/keepalive")
 def keepalive():
+    global _NEO4J_HEALTH_CACHE
     qdrant_ok = False
     points_count = 0
     try:
@@ -995,13 +1033,15 @@ def keepalive():
     if driver is not None:
         try:
             with driver.session(database=_env("NEO4J_DATABASE") or None) as session:
-                rec = session.run("RETURN 1 AS ok").single()
+                rec = session.run(_neo4j_query("RETURN 1 AS ok")).single()
                 neo4j_ok = bool(rec and rec["ok"] == 1)
                 if neo4j_ok:
                     _clear_error("neo4j")
         except Exception as exc:
             _record_error("neo4j", exc)
             neo4j_ok = False
+    with _NEO4J_HEALTH_LOCK:
+        _NEO4J_HEALTH_CACHE = None
 
     return {
         "ok": qdrant_ok,
@@ -1230,11 +1270,17 @@ def _extract_and_load_graph_for_upload(
         with driver.session(database=_env("NEO4J_DATABASE") or None) as session:
             # On re-upload, clear prior uploaded relationships for this doc first
             session.run(
-                "MATCH ()-[r]->() WHERE r.doc_name = $doc_name AND r.is_uploaded = true DELETE r",
+                _neo4j_query(
+                    "MATCH ()-[r]->() WHERE r.doc_name = $doc_name "
+                    "AND r.is_uploaded = true DELETE r"
+                ),
                 doc_name=doc_name,
             )
             session.run(
-                "MATCH (n:Entity) WHERE n.is_uploaded = true AND NOT (n)--() DELETE n"
+                _neo4j_query(
+                    "MATCH (n:Entity) WHERE n.is_uploaded = true "
+                    "AND NOT (n)--() DELETE n"
+                )
             )
 
             for node in node_map.values():
@@ -1251,7 +1297,7 @@ def _extract_and_load_graph_for_upload(
                     "RETURN (n.is_uploaded = true AND n.doc_name = $doc_name) AS is_new_here"
                 )
                 rec = session.run(
-                    query,
+                    _neo4j_query(query),
                     id=node["id"],
                     name=node["name"],
                     entity_type=label,
@@ -1267,7 +1313,7 @@ def _extract_and_load_graph_for_upload(
                 query = (
                     "MATCH (s:Entity {id: $source}) "
                     "MATCH (t:Entity {id: $target}) "
-                    f"MERGE (s)-[r:{rel}]->(t) "
+                    f"MERGE (s)-[r:{rel} {{doc_name: $doc_name}}]->(t) "
                     "SET r.evidence = $evidence, "
                     "    r.doc_name = $doc_name, "
                     "    r.page_number = $page_number, "
@@ -1275,7 +1321,7 @@ def _extract_and_load_graph_for_upload(
                     "    r.is_uploaded = true"
                 )
                 session.run(
-                    query,
+                    _neo4j_query(query),
                     source=edge["source"],
                     target=edge["target"],
                     evidence=edge["evidence"],
@@ -1413,6 +1459,11 @@ def _process_pdf_upload(
     }
 
 
+def _run_mutation(operation, *args):
+    with _MUTATION_LOCK:
+        return operation(*args)
+
+
 def _delete_uploaded_document(safe_name: str) -> dict:
     starter_path = (DATA_DIR / safe_name).resolve()
     if starter_path.parent == DATA_DIR.resolve() and starter_path.is_file():
@@ -1450,35 +1501,66 @@ def _delete_uploaded_document(safe_name: str) -> dict:
 
     edges_deleted = 0
     nodes_deleted = 0
+    graph_cleanup_note = None
     driver = _get_neo4j_driver()
     if driver is not None:
         try:
-            with driver.session(database=_env("NEO4J_DATABASE") or None) as session:
-                edge_rec = session.run(
-                    "MATCH ()-[r]->() WHERE r.doc_name = $doc_name "
-                    "WITH r, count(r) AS cnt DELETE r RETURN sum(cnt) AS deleted",
-                    doc_name=safe_name,
-                ).single()
-                if edge_rec and edge_rec["deleted"]:
-                    edges_deleted = int(edge_rec["deleted"])
-
-                node_rec = session.run(
-                    "MATCH (n:Entity) WHERE n.is_uploaded = true AND NOT (n)--() "
-                    "WITH n, count(n) AS cnt DELETE n RETURN sum(cnt) AS deleted"
-                ).single()
-                if node_rec and node_rec["deleted"]:
-                    nodes_deleted = int(node_rec["deleted"])
+            driver.verify_connectivity()
         except Exception as exc:
             _record_error("neo4j", exc)
+            graph_cleanup_note = (
+                "Neo4j is unreachable; graph cleanup was skipped. Retry deletion "
+                "when Neo4j is available."
+            )
+        else:
+            try:
+                with driver.session(database=_env("NEO4J_DATABASE") or None) as session:
+                    edge_rec = session.run(
+                        _neo4j_query(
+                            "MATCH ()-[r]->() WHERE r.doc_name = $doc_name "
+                            "AND r.is_uploaded = true "
+                            "WITH r, count(r) AS cnt DELETE r RETURN sum(cnt) AS deleted"
+                        ),
+                        doc_name=safe_name,
+                    ).single()
+                    if edge_rec and edge_rec["deleted"]:
+                        edges_deleted = int(edge_rec["deleted"])
+
+                    node_rec = session.run(
+                        _neo4j_query(
+                            "MATCH (n:Entity) WHERE n.is_uploaded = true AND NOT (n)--() "
+                            "WITH n, count(n) AS cnt DELETE n RETURN sum(cnt) AS deleted"
+                        )
+                    ).single()
+                    if node_rec and node_rec["deleted"]:
+                        nodes_deleted = int(node_rec["deleted"])
+                _clear_error("neo4j")
+            except Exception as exc:
+                _record_error("neo4j", exc)
+                print(
+                    f"Neo4j document cleanup failed ({_exception_type(exc)}).",
+                    flush=True,
+                )
+                raise HTTPException(
+                    status_code=502,
+                    detail="Neo4j cleanup failed. Retry deleting this document.",
+                ) from None
+    else:
+        graph_cleanup_note = (
+            "Neo4j is unavailable or not configured; graph cleanup could not run."
+        )
 
     upload_path.unlink()
 
-    return {
+    result = {
         "deleted": safe_name,
         "qdrant_deleted": qdrant_deleted,
         "graph_edges_deleted": edges_deleted,
         "graph_nodes_deleted": nodes_deleted,
     }
+    if graph_cleanup_note:
+        result["graph_cleanup_note"] = graph_cleanup_note
+    return result
 
 
 @app.get("/api/documents")
@@ -1609,6 +1691,7 @@ async def upload_document(
         )
 
     return await asyncio.to_thread(
+        _run_mutation,
         _process_pdf_upload,
         safe_name,
         raw_bytes,
@@ -1628,7 +1711,11 @@ async def delete_document(doc_name: str):
     if not safe_name or safe_name != doc_name or not safe_name.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Invalid PDF filename.")
 
-    return await asyncio.to_thread(_delete_uploaded_document, safe_name)
+    return await asyncio.to_thread(
+        _run_mutation,
+        _delete_uploaded_document,
+        safe_name,
+    )
 
 
 @app.get("/api/graph")
@@ -1663,7 +1750,14 @@ def get_graph(
 
     try:
         with driver.session(database=_env("NEO4J_DATABASE") or None) as session:
-            rows = [dict(rec) for rec in session.run(cypher, doc_name=doc_name, limit=limit)]
+            rows = [
+                dict(rec)
+                for rec in session.run(
+                    _neo4j_query(cypher),
+                    doc_name=doc_name,
+                    limit=limit,
+                )
+            ]
         subgraph = _build_subgraph(rows)
         _clear_error("neo4j")
         return {"source": "neo4j", **subgraph}

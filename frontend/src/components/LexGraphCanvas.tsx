@@ -49,6 +49,18 @@ function getEndpointId(endpoint: string | SimNode): string {
   return typeof endpoint === 'string' ? endpoint : endpoint.id
 }
 
+type Disposable = { dispose: () => void }
+
+function disposeResources(resources: Disposable[]) {
+  for (const resource of resources) {
+    try {
+      resource.dispose()
+    } catch {
+      // Ignore disposal errors.
+    }
+  }
+}
+
 function createLightTextSprite(text: string, bg: string, border: string, fg: string): THREE.Sprite {
   const canvas = document.createElement('canvas')
   const ctx = canvas.getContext('2d')
@@ -105,7 +117,7 @@ export function LexGraphCanvas({
   const wrapRef = useRef<HTMLDivElement | null>(null)
   const fg2dRef = useRef<ForceGraph2DMethods<SimNode, SimLink> | undefined>(undefined)
   const fg3dRef = useRef<ForceGraph3DMethods<SimNode, SimLink> | undefined>(undefined)
-  const disposablesRef = useRef<Array<{ dispose: () => void }>>([])
+  const nodeResourcesRef = useRef(new Map<string, Disposable[]>())
 
   const [size, setSize] = useState({ width: 760, height: 480 })
   const [isFullscreen, setIsFullscreen] = useState(false)
@@ -117,14 +129,10 @@ export function LexGraphCanvas({
 
   useEffect(() => {
     return () => {
-      for (const d of disposablesRef.current) {
-        try {
-          d.dispose()
-        } catch {
-          // ignore
-        }
+      for (const resources of nodeResourcesRef.current.values()) {
+        disposeResources(resources)
       }
-      disposablesRef.current = []
+      nodeResourcesRef.current.clear()
     }
   }, [])
 
@@ -184,6 +192,17 @@ export function LexGraphCanvas({
     }))
     return { nodes: simNodes, links }
   }, [nodes, edges, activeCategories])
+
+  useEffect(() => {
+    const activeNodeIds =
+      mode === '3d' ? new Set(graphData.nodes.map((node) => node.id)) : new Set<string>()
+    for (const [nodeId, resources] of nodeResourcesRef.current) {
+      if (!activeNodeIds.has(nodeId)) {
+        disposeResources(resources)
+        nodeResourcesRef.current.delete(nodeId)
+      }
+    }
+  }, [graphData.nodes, mode])
 
   // Select a helpful default node once data arrives
   useEffect(() => {
@@ -296,6 +315,9 @@ export function LexGraphCanvas({
 
   const nodeThreeObject = useCallback(
     (node: SimNode) => {
+      const previousResources = nodeResourcesRef.current.get(node.id)
+      if (previousResources) disposeResources(previousResources)
+      const resources: Disposable[] = []
       const group = new THREE.Group()
       const meta = getCategoryMeta(node.label)
       const dimmed = hasFocus && !focusedNodeIds.has(node.id)
@@ -311,7 +333,7 @@ export function LexGraphCanvas({
           opacity: 0.9,
         })
         group.add(new THREE.Mesh(ringGeo, ringMat))
-        disposablesRef.current.push(ringGeo, ringMat)
+        resources.push(ringGeo, ringMat)
       }
 
       const geo = new THREE.SphereGeometry(radius, 18, 18)
@@ -321,7 +343,7 @@ export function LexGraphCanvas({
         opacity: dimmed ? 0.22 : 0.96,
       })
       group.add(new THREE.Mesh(geo, mat))
-      disposablesRef.current.push(geo, mat)
+      resources.push(geo, mat)
 
       if (!dimmed && (isSelected || node.label === 'Contract' || node.id === hoveredNodeId || graphData.nodes.length <= 28)) {
         const sprite = createLightTextSprite(
@@ -332,10 +354,11 @@ export function LexGraphCanvas({
         )
         sprite.position.set(0, radius + 4.8, 0)
         group.add(sprite)
-        if (sprite.material.map) disposablesRef.current.push(sprite.material.map)
-        disposablesRef.current.push(sprite.material)
+        if (sprite.material.map) resources.push(sprite.material.map)
+        resources.push(sprite.material)
       }
 
+      nodeResourcesRef.current.set(node.id, resources)
       return group
     },
     [hasFocus, focusedNodeIds, selectedNode, hoveredNodeId, graphData.nodes.length],

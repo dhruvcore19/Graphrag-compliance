@@ -1,10 +1,12 @@
 # Hybrid GraphRAG Compliance Engine
 
+**Live Demo:** [LexGraph AI](https://lexgraphai.vercel.app/) — The public Vercel demo is read-only over the 5 pre-indexed CUAD contracts, using an in-memory Qdrant seed (`outputs/qdrant_seed.json.gz`), lazy-loaded ONNX models, and graceful fallbacks when the reranker or Neo4j AuraDB is paused. Running locally enables disk-backed Qdrant, live PDF upload and delete, and optional Neo4j graph extraction.
+
 - **Phase 1 (Complete):** Naive Vector RAG baseline with PyMuPDF, Qdrant, FastEmbed, and Gemini.
 - **Phase 2 (Complete):** Sentence-aware chunking (499 to 308 chunks), Qdrant Hybrid Dense + BM25 RRF search, and Cross-Encoder reranking with `Xenova/ms-marco-MiniLM-L-6-v2`.
 - **Phase 3 (Complete):** Entity/relationship extraction with Pydantic + Gemini (49 nodes, 53 edges), Neo4j AuraDB Free loading with TLS via `truststore`, and Hybrid GraphRAG query pipeline (`src/ask_v3.py`).
 - **Phase 4 (Complete):** Full-stack web application:
-  - FastAPI backend (`src/api.py`) with lifespan-cached Qdrant, FastEmbed, Cross-Encoder, Neo4j, and Gemini clients plus REST endpoints (`/api/health`, `/api/documents`, `/api/graph`, `/api/pdf/{doc_name}`, `/api/ask`).
+  - FastAPI backend (`src/api.py`) with lazy, thread-safe module-level client singletons and lightweight lifespan cleanup. REST endpoints: `GET /api/health`, `GET /api/keepalive`, `GET /api/documents`, `POST /api/upload`, `DELETE /api/documents/{doc_name}`, `GET /api/graph`, `GET /api/pdf/{doc_name}`, and `POST /api/ask`.
   - React + TypeScript + Vite + Tailwind CSS v4 frontend (`frontend/`) featuring the LexGraph AI interface, interactive 3D/2D Neo4j subgraph explorer, clickable inline page citations, Hybrid GraphRAG vs Vector-Only toggle, and embedded PDF viewer.
 - **Phase 5 (Complete):** Quantitative RAG evaluation benchmark (`src/evaluate.py`, `outputs/eval_dataset.json`, `outputs/eval_report.md`) comparing `naive_rag`, `hybrid_rerank`, and `hybrid_graphrag` across deterministic retrieval metrics and Ragas-formula LLM-as-judge metrics.
 
